@@ -4,11 +4,14 @@ namespace Tests\Feature\Api;
 
 use App\Models\Lead;
 use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class LeadSyncTest extends TestCase
 {
+    use RefreshDatabase;
+
     public function test_can_sync_lead_idempotently(): void
     {
         $user = User::factory()->create();

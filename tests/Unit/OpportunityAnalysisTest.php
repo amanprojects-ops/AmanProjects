@@ -4,13 +4,16 @@ namespace Tests\Unit;
 
 use App\Models\Lead;
 use App\Services\OpportunityAnalysisEngine;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class OpportunityAnalysisTest extends TestCase
 {
+    use RefreshDatabase;
+
     public function test_opportunity_engine_calculates_high_need_for_lead_without_website(): void
     {
-        $lead = new Lead([
+        $lead = Lead::create([
             'business_name' => 'Offline Tailor Shop',
             'category'      => 'Tailor & Alterations',
             'website'       => null,
@@ -18,7 +21,6 @@ class OpportunityAnalysisTest extends TestCase
             'rating'        => 3.5,
             'review_count'  => 4,
         ]);
-        $lead->id = 999;
 
         $engine = new OpportunityAnalysisEngine();
         $analysis = $engine->analyze($lead);

@@ -8,6 +8,8 @@ use Tests\TestCase;
 
 class AuthTest extends TestCase
 {
+    use RefreshDatabase;
+
     public function test_can_authenticate_and_receive_sanctum_token(): void
     {
         $user = User::factory()->create([
