@@ -5,9 +5,10 @@ RewriteEngine On
 RewriteCond %{REQUEST_FILENAME} deleteme\.\w+\.php
 RewriteRule (.*) - [L]
 
-# Serve static assets directly from public
-RewriteCond %{REQUEST_URI} \.(jpg|jpeg|gif|png|webp|avif|ico|css|js|eot|svg|ttf|woff|woff2|xml|txt)$ [NC]
+# Serve static assets directly from public (excluding dynamic XML/llms routes)
+RewriteCond %{REQUEST_URI} \.(jpg|jpeg|gif|png|webp|avif|ico|css|js|eot|svg|ttf|woff|woff2|xml|txt)$ [NC,OR]
+RewriteCond %{REQUEST_URI} /robots\.txt$ [NC]
 RewriteRule ^(.*)$ public/$1 [L]
 
-# Send all other requests to index.php
+# Send all other requests (including sitemap*.xml, llms*.txt, feed.xml) to index.php
 RewriteRule ^ index.php [L]

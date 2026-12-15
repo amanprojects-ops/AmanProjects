@@ -5,14 +5,17 @@
         <lastmod>{{ now()->tz('UTC')->toAtomString() }}</lastmod>
         <changefreq>daily</changefreq>
         <priority>1.0</priority>
-        <!-- Standard Sitemap doesnt support local schema natively, it relies on on-page schema. 
-             We generate a dedicated local entry here for general SEO, 
-             and developers should inject schema on the page. -->
     </url>
     <url>
-        <loc>{{ route('contact.store') }}</loc>
+        <loc>{{ route('contact') }}</loc>
         <lastmod>{{ now()->tz('UTC')->toAtomString() }}</lastmod>
         <changefreq>monthly</changefreq>
         <priority>0.8</priority>
+    </url>
+    <url>
+        <loc>{{ route('services.index') }}</loc>
+        <lastmod>{{ now()->tz('UTC')->toAtomString() }}</lastmod>
+        <changefreq>weekly</changefreq>
+        <priority>0.9</priority>
     </url>
 </urlset>

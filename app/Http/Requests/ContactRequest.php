@@ -11,22 +11,24 @@ class ContactRequest extends FormRequest
         return true;
     }
 
-    protected function prepareForValidation()
+    protected function prepareForValidation(): void
     {
         $this->merge([
-            'name' => $this->name ? strip_tags($this->name) : null,
-            'subject' => $this->subject ? strip_tags($this->subject) : null,
-            'message' => $this->message ? strip_tags($this->message) : null,
+            'name'    => $this->name ? strip_tags(trim((string) $this->name)) : null,
+            'phone'   => $this->phone ? strip_tags(trim((string) $this->phone)) : null,
+            'subject' => $this->subject ? strip_tags(trim((string) $this->subject)) : null,
+            'message' => $this->message ? strip_tags(trim((string) $this->message)) : null,
         ]);
     }
 
     public function rules(): array
     {
         return [
-            'name' => 'required|string|max:255',
-            'email' => 'required|email:rfc,dns|max:255',
-            'subject' => 'required|string|max:255',
-            'message' => 'required|string|max:5000',
+            'name'     => 'required|string|min:2|max:255',
+            'email'    => 'required|email:rfc|max:255',
+            'phone'    => 'nullable|string|max:30',
+            'subject'  => 'nullable|string|max:300',
+            'message'  => 'required|string|min:5|max:5000',
             'honeypot' => 'nullable|max:0',
         ];
     }
