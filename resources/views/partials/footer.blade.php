@@ -146,6 +146,8 @@
                         <a href="{{ route('sitemap.index') }}">Sitemap</a>
                         <span class="mx-1 opacity-50">&middot;</span>
                         <a href="{{ route('llms.txt') }}">llms.txt</a>
+                        <span class="mx-1 opacity-50">&middot;</span>
+                        <a href="{{ route('api.docs') }}">API Docs</a>
                     </p>
                 </div>
                 <div class="col-md-5 text-md-end">

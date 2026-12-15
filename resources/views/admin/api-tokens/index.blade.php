@@ -11,7 +11,10 @@
             <h1 class="h4 mb-1 text-dark fw-bold">🔑 API Access Tokens</h1>
             <p class="text-muted small mb-0">Generate and manage secure personal access tokens to connect LeadHarvest Chrome Extension with AmanProjects CRM.</p>
         </div>
-        <div>
+        <div class="d-flex gap-2">
+            <a href="{{ route('api.docs') }}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm" style="background: var(--accent); border-color: var(--accent); border-radius: 8px;">
+                <i class="fa-solid fa-book-open me-1"></i> Full Copy &amp; Paste API Docs
+            </a>
             <a href="{{ route('admin.leads.index') }}" class="btn btn-outline-secondary btn-sm" style="border-radius: 8px;">
                 <i class="fa-solid fa-arrow-left me-1"></i> Back to Leads
             </a>
@@ -167,10 +170,70 @@
 
     </div>
 
+    {{-- Developer Quick Copy & Paste Integration Card --}}
+    @php
+        $quickClients = \App\Support\ApiDocsCatalog::sdkClients();
+        $quickToken = session('generated_token') ?: 'YOUR_SANCTUM_TOKEN';
+        $quickBase = rtrim($apiUrl, '/');
+    @endphp
+    <div class="admin-card mt-4">
+        <div class="admin-card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div>
+                <h3 class="mb-0"><i class="fa-solid fa-code me-2 text-primary"></i>Quick Copy &amp; Paste Integration (PHP, JS, Axios, Python)</h3>
+            </div>
+            <a href="{{ route('api.docs') }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-primary">
+                <i class="fa-solid fa-up-right-from-square me-1"></i> Explore All 11 Endpoints
+            </a>
+        </div>
+        <div class="admin-card-body p-3">
+            <ul class="nav nav-pills mb-3 gap-2" role="tablist">
+                @foreach($quickClients as $sdkKey => $sdk)
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link {{ $sdkKey === 'php' ? 'active' : '' }}"
+                                data-bs-toggle="pill"
+                                data-bs-target="#admin-sdk-{{ $sdkKey }}"
+                                type="button" role="tab">
+                            <i class="{{ $sdk['icon'] }} me-1"></i>{{ $sdk['label'] }}
+                        </button>
+                    </li>
+                @endforeach
+            </ul>
+            <div class="tab-content">
+                @foreach($quickClients as $sdkKey => $sdk)
+                    @php
+                        $renderedQuick = str_replace(
+                            [\App\Support\ApiDocsCatalog::BASE_PLACEHOLDER, \App\Support\ApiDocsCatalog::TOKEN_PLACEHOLDER],
+                            [$quickBase, $quickToken],
+                            $sdk['code']
+                        );
+                    @endphp
+                    <div class="tab-pane fade {{ $sdkKey === 'php' ? 'show active' : '' }}" id="admin-sdk-{{ $sdkKey }}" role="tabpanel">
+                        <div class="d-flex justify-content-between align-items-center bg-dark text-white px-3 py-2 rounded-top">
+                            <span class="font-monospace small text-white-50">{{ $sdk['filename'] }}</span>
+                            <button type="button" class="btn btn-sm btn-outline-light" onclick="copyAdminSnippet('admin-code-{{ $sdkKey }}', this)">
+                                <i class="fa-regular fa-copy me-1"></i> Copy Code
+                            </button>
+                        </div>
+                        <pre class="bg-dark text-light p-3 rounded-bottom mb-0 font-monospace small" style="max-height: 360px; overflow: auto;"><code id="admin-code-{{ $sdkKey }}">{{ $renderedQuick }}</code></pre>
+                    </div>
+                @endforeach
+            </div>
+        </div>
+    </div>
+
 </div>
 
 @push('scripts')
 <script>
+function copyAdminSnippet(id, btn) {
+    const code = document.getElementById(id);
+    if (!code) return;
+    navigator.clipboard.writeText(code.textContent || '');
+    const orig = btn.innerHTML;
+    btn.innerHTML = '<i class="fa-solid fa-check me-1"></i> Copied!';
+    setTimeout(() => btn.innerHTML = orig, 1800);
+}
+
 function copyToken() {
     const input = document.getElementById('plainTextTokenInput');
     const text = document.getElementById('copyBtnText');

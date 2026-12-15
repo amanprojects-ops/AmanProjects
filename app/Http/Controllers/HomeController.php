@@ -326,6 +326,15 @@ class HomeController extends Controller
         return view('pages.privacy', compact('data', 'settings'));
     }
 
+    public function apiDocs(): View
+    {
+        $settings = $this->getSettings();
+        $data = $this->buildPageData($settings);
+        $apiBaseUrl = url('/api/v1');
+
+        return view('pages.api-docs', compact('data', 'settings', 'apiBaseUrl'));
+    }
+
     /**
      * Dynamic Service Landing Page
      */

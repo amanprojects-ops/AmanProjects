@@ -1,78 +1,298 @@
-# 🔌 REST API Documentation — AmanProjects API v1
+# AmanProjects REST API v1 — Developer Integration Guide
 
-> **Base URL:** `https://amanprojects.com/api/v1` (Production) / `http://localhost/AmanProjects/public/api/v1` (Local)  
-> **API Version:** `v1`  
-> **Authentication:** Bearer Token via Laravel Sanctum  
-> **Standard:** OpenAPI 3.0 & RFC 7807 Problem Details  
+> **Base URL:** `https://amanprojects.com/api/v1` (Production) / `http://localhost/AmanProjects/api/v1` (Local)
+> **Interactive Copy & Paste Portal:** `/api-docs`
+> **Authentication:** Laravel Sanctum Bearer Token (`Authorization: Bearer <token>`)
 > **Format:** `application/json`
+> **Route Definition:** [`routes/api.php`](routes/api.php)
 
 ---
 
 ## 1. Authentication & Security Headers
 
-All requests to protected endpoints must supply an `Authorization` header containing a valid Sanctum personal access token:
+Generate a token either programmatically via `POST /api/v1/auth/token` (`throttle:5,1`) or from **Admin Panel → API Tokens** (`/admin/api-tokens`).
+
+Include these headers on authenticated requests:
 
 ```http
-Authorization: Bearer 1|a8f9c0e2d4b6...
+Authorization: Bearer YOUR_SANCTUM_TOKEN
 Accept: application/json
 Content-Type: application/json
-X-Client-Name: LeadHarvest
-X-Client-Version: 1.9.1
+X-Client-Name: PartnerIntegration
+X-Client-Version: 1.0.0
 ```
 
-For state-mutating requests (such as lead synchronization), an `X-Idempotency-Key` header is strictly required to guarantee zero duplicates on retry.
+For `POST /api/v1/leads/sync`, pass an `X-Idempotency-Key` UUID v4 header. Re-sending the same key with the exact same JSON payload replays the cached response without creating duplicate leads.
 
 ---
 
-## 2. Endpoints Overview
+## 2. Endpoints Overview (`routes/api.php`)
 
-| Method | Endpoint | Auth | Purpose |
+| Method | Endpoint | Middleware / Limit | Purpose |
 |---|---|---|---|
-| `POST` | `/api/v1/auth/token` | Public | Authenticate extension user and issue Sanctum token |
-| `GET` | `/api/v1/auth/me` | Bearer | Verify token validity and return current operator profile |
-| `POST` | `/api/v1/auth/revoke` | Bearer | Revoke current extension token |
-| `GET` | `/api/v1/services` | Bearer | Retrieve active service catalog, pricing tiers, and process steps |
-| `POST` | `/api/v1/leads/sync` | Bearer | Idempotent single/batch lead synchronization |
-| `GET` | `/api/v1/leads` | Bearer | List leads with filtering, search, and pagination |
-| `GET` | `/api/v1/leads/{id}` | Bearer | Retrieve comprehensive lead dossier |
-| `POST` | `/api/v1/leads/validate-contact`| Bearer | Validate phone numbers and email addresses |
-| `POST` | `/api/v1/leads/{id}/analyze` | Bearer | Trigger digital opportunity analysis for a lead |
-| `POST` | `/api/v1/leads/{id}/proposals` | Bearer | Generate draft proposal based on analyzed gaps |
-| `POST` | `/api/v1/leads/{id}/opt-out` | Bearer | Register prospect opt-out and scrub identifiable data |
+| `POST` | `/api/v1/auth/token` | Public, `throttle:5,1` | Issue Sanctum token (`leads:sync`, `leads:validate`, `leads:read`) |
+| `GET` | `/api/v1/auth/me` | `auth:sanctum` | Verify active token and inspect user/roles/permissions |
+| `POST` | `/api/v1/auth/revoke` | `auth:sanctum` | Revoke the current Bearer token |
+| `GET` | `/api/v1/services` | `auth:sanctum` | Fetch active services and pricing plans |
+| `POST` | `/api/v1/leads/sync` | `auth:sanctum`, `throttle:60,1` | Idempotently sync 1–250 leads per batch |
+| `GET` | `/api/v1/leads` | `auth:sanctum` | Paginated leads list (`status`, `category`, `search`, `per_page`) |
+| `GET` | `/api/v1/leads/{id}` | `auth:sanctum` | Fetch full lead dossier with contacts, analyses, proposals & logs |
+| `POST` | `/api/v1/leads/validate-contact` | `auth:sanctum`, `throttle:60,1` | Batch validate 1–50 emails & phone numbers |
+| `POST` | `/api/v1/leads/{id}/analyze` | `auth:sanctum` | Run `OpportunityAnalysisEngine` scoring & gap audit |
+| `POST` | `/api/v1/leads/{id}/proposals` | `auth:sanctum` | Generate a draft proposal (`201 Created`, requires admin approval) |
+| `POST` | `/api/v1/leads/{id}/opt-out` | `auth:sanctum` | Blacklist SHA-256 contact hashes & scrub PII on the lead |
 
 ---
 
-## 3. Detailed Endpoint Specifications
+## 3. Drop-In Copy & Paste Clients
 
-### 3.1 `POST /api/v1/auth/token`
-Generate a new personal access token for the LeadHarvest extension.
+### 3.1 PHP (Native `cURL` Client Class)
 
-**Request Headers:**
-```http
-Content-Type: application/json
-Accept: application/json
-```
+```php
+<?php
 
-**Request Body:**
-```json
+class AmanProjectsClient
 {
-  "email": "admin@amanprojects.com",
-  "password": "SecurePassword123!",
-  "device_name": "LeadHarvest_Chrome_Extension_Office_PC"
+    public function __construct(
+        private string $baseUrl = 'https://amanprojects.com/api/v1',
+        private ?string $token = 'YOUR_SANCTUM_TOKEN',
+        private string $clientName = 'PartnerPHP',
+        private string $clientVersion = '1.0.0'
+    ) {
+        $this->baseUrl = rtrim($this->baseUrl, '/');
+    }
+
+    public function authenticate(string $email, string $password, string $deviceName = 'Partner_PHP'): array
+    {
+        $res = $this->request('POST', '/auth/token', [
+            'email' => $email,
+            'password' => $password,
+            'device_name' => $deviceName,
+        ], [], null, false);
+
+        if (!empty($res['data']['token'])) {
+            $this->token = $res['data']['token'];
+        }
+        return $res;
+    }
+
+    public function me(): array { return $this->request('GET', '/auth/me'); }
+    public function revoke(): array { return $this->request('POST', '/auth/revoke'); }
+    public function getServices(): array { return $this->request('GET', '/services'); }
+    public function listLeads(array $query = []): array { return $this->request('GET', '/leads', null, $query); }
+    public function getLead(int $id): array { return $this->request('GET', "/leads/{$id}"); }
+    public function validateContacts(array $items): array { return $this->request('POST', '/leads/validate-contact', ['items' => $items]); }
+    public function analyzeLead(int $id): array { return $this->request('POST', "/leads/{$id}/analyze"); }
+    public function createProposal(int $id, array $overrides = []): array { return $this->request('POST', "/leads/{$id}/proposals", $overrides); }
+    public function optOutLead(int $id, string $reason): array { return $this->request('POST', "/leads/{$id}/opt-out", ['reason' => $reason]); }
+
+    public function syncLeads(array $leads, array $batchMetadata = [], ?string $idempotencyKey = null): array
+    {
+        $bytes = random_bytes(16);
+        $bytes[6] = chr((ord($bytes[6]) & 0x0f) | 0x40);
+        $bytes[8] = chr((ord($bytes[8]) & 0x3f) | 0x80);
+        $idempotencyKey ??= vsprintf('%s%s-%s-%s-%s-%s%s%s', str_split(bin2hex($bytes), 4));
+
+        return $this->request('POST', '/leads/sync', [
+            'batch_metadata' => $batchMetadata,
+            'leads' => $leads,
+        ], [], $idempotencyKey);
+    }
+
+    public function request(
+        string $method,
+        string $path,
+        ?array $body = null,
+        array $query = [],
+        ?string $idempotencyKey = null,
+        bool $withAuth = true
+    ): array {
+        $url = $this->baseUrl . $path . ($query ? '?' . http_build_query($query) : '');
+        $headers = [
+            'Accept: application/json',
+            'Content-Type: application/json',
+            'X-Client-Name: ' . $this->clientName,
+            'X-Client-Version: ' . $this->clientVersion,
+        ];
+        if ($withAuth && $this->token) {
+            $headers[] = 'Authorization: Bearer ' . $this->token;
+        }
+        if ($idempotencyKey) {
+            $headers[] = 'X-Idempotency-Key: ' . $idempotencyKey;
+        }
+
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_CUSTOMREQUEST  => strtoupper($method),
+            CURLOPT_HTTPHEADER     => $headers,
+            CURLOPT_TIMEOUT        => 20,
+        ]);
+        if ($body !== null) {
+            curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($body, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+        }
+        $raw = curl_exec($ch);
+        $status = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+
+        $decoded = json_decode((string) $raw, true) ?? [];
+        if ($status >= 400) {
+            throw new RuntimeException($decoded['message'] ?? "HTTP {$status}", $status);
+        }
+        return $decoded;
+    }
 }
 ```
 
-**Response `200 OK`:**
+### 3.2 JavaScript (`fetch` — Browser & Node 18+)
+
+```javascript
+export class AmanProjectsClient {
+  constructor({ baseUrl = 'https://amanprojects.com/api/v1', token = 'YOUR_SANCTUM_TOKEN' } = {}) {
+    this.baseUrl = baseUrl.replace(/\/+$/, '');
+    this.token = token;
+  }
+
+  async request(method, path, { body = null, query = null, idempotencyKey = null, auth = true } = {}) {
+    const url = new URL(`${this.baseUrl}${path}`);
+    if (query) {
+      Object.entries(query).forEach(([k, v]) => v != null && url.searchParams.set(k, String(v)));
+    }
+    const headers = {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+      ...(auth && this.token ? { Authorization: `Bearer ${this.token}` } : {}),
+      ...(idempotencyKey ? { 'X-Idempotency-Key': idempotencyKey } : {}),
+    };
+    const res = await fetch(url.toString(), {
+      method,
+      headers,
+      body: body !== null ? JSON.stringify(body) : undefined,
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw Object.assign(new Error(data.message || `HTTP ${res.status}`), { status: res.status, data });
+    return data;
+  }
+
+  syncLeads(leads, batch_metadata = {}, key = crypto.randomUUID()) {
+    return this.request('POST', '/leads/sync', { idempotencyKey: key, body: { batch_metadata, leads } });
+  }
+  validateContacts(items) { return this.request('POST', '/leads/validate-contact', { body: { items } }); }
+  analyzeLead(id) { return this.request('POST', `/leads/${id}/analyze`); }
+  createProposal(id, overrides = {}) { return this.request('POST', `/leads/${id}/proposals`, { body: overrides }); }
+}
+```
+
+### 3.3 Axios (`npm install axios`)
+
+```javascript
+import axios from 'axios';
+
+export function createAmanProjectsApi({ baseURL = 'https://amanprojects.com/api/v1', token = 'YOUR_SANCTUM_TOKEN' } = {}) {
+  const http = axios.create({
+    baseURL: baseURL.replace(/\/+$/, ''),
+    timeout: 20000,
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+  });
+
+  http.interceptors.request.use((config) => {
+    if (token && !config.skipAuth) config.headers.Authorization = `Bearer ${token}`;
+    if (config.url?.includes('/leads/sync') && !config.headers['X-Idempotency-Key']) {
+      config.headers['X-Idempotency-Key'] = globalThis.crypto.randomUUID();
+    }
+    return config;
+  });
+
+  http.interceptors.response.use((r) => r.data);
+
+  return {
+    login: (email, password, device_name = 'Axios_App') => http.post('/auth/token', { email, password, device_name }, { skipAuth: true }),
+    me: () => http.get('/auth/me'),
+    revoke: () => http.post('/auth/revoke'),
+    getServices: () => http.get('/services'),
+    syncLeads: (leads, batch_metadata = {}) => http.post('/leads/sync', { batch_metadata, leads }),
+    listLeads: (params = {}) => http.get('/leads', { params }),
+    getLead: (id) => http.get(`/leads/${id}`),
+    validateContacts: (items) => http.post('/leads/validate-contact', { items }),
+    analyzeLead: (id) => http.post(`/leads/${id}/analyze`),
+    createProposal: (id, payload = {}) => http.post(`/leads/${id}/proposals`, payload),
+    optOutLead: (id, reason) => http.post(`/leads/${id}/opt-out`, { reason }),
+  };
+}
+```
+
+### 3.4 Python (`pip install requests`)
+
+```python
+import uuid
+import requests
+
+
+class AmanProjectsClient:
+    def __init__(self, base_url: str = "https://amanprojects.com/api/v1", token: str = "YOUR_SANCTUM_TOKEN"):
+        self.base_url = base_url.rstrip("/")
+        self.session = requests.Session()
+        self.session.headers.update({
+            "Accept": "application/json",
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {token}",
+        })
+
+    def authenticate(self, email: str, password: str, device_name: str = "Python_Client") -> dict:
+        r = self.session.post(f"{self.base_url}/auth/token", json={
+            "email": email, "password": password, "device_name": device_name
+        }, timeout=20)
+        r.raise_for_status()
+        data = r.json()
+        token = data.get("data", {}).get("token")
+        if token:
+            self.session.headers["Authorization"] = f"Bearer {token}"
+        return data
+
+    def sync_leads(self, leads: list, batch_metadata: dict | None = None, idempotency_key: str | None = None) -> dict:
+        r = self.session.post(
+            f"{self.base_url}/leads/sync",
+            headers={"X-Idempotency-Key": idempotency_key or str(uuid.uuid4())},
+            json={"batch_metadata": batch_metadata or {}, "leads": leads},
+            timeout=20,
+        )
+        r.raise_for_status()
+        return r.json()
+
+    def validate_contacts(self, items: list) -> dict:
+        r = self.session.post(f"{self.base_url}/leads/validate-contact", json={"items": items}, timeout=20)
+        r.raise_for_status()
+        return r.json()
+
+    def analyze_lead(self, lead_id: int) -> dict:
+        r = self.session.post(f"{self.base_url}/leads/{lead_id}/analyze", timeout=20)
+        r.raise_for_status()
+        return r.json()
+
+    def create_proposal(self, lead_id: int, overrides: dict | None = None) -> dict:
+        r = self.session.post(f"{self.base_url}/leads/{lead_id}/proposals", json=overrides or {}, timeout=20)
+        r.raise_for_status()
+        return r.json()
+```
+
+---
+
+## 4. Detailed Endpoint Reference
+
+### 4.1 `POST /api/v1/auth/token` (Public, `throttle:5,1`)
+Validates `email`, `password`, and optional `device_name` (max `100`). Issues a token with abilities `["leads:sync", "leads:validate", "leads:read"]`.
+
+**Success `200 OK`:**
 ```json
 {
   "status": "success",
   "data": {
     "token": "3|Kj8s9d7f6a5s4d3f2g1h...",
     "token_type": "Bearer",
-    "expires_at": "2027-11-14T12:00:00Z",
+    "expires_at": "2027-12-15T10:00:00+05:30",
     "user": {
       "id": 1,
-      "name": "Aman Technical",
+      "name": "Aman Admin",
       "email": "admin@amanprojects.com",
       "roles": ["super-admin"]
     }
@@ -80,123 +300,34 @@ Accept: application/json
 }
 ```
 
-**Error `401 Unauthorized`:**
-```json
-{
-  "status": "error",
-  "error_code": "INVALID_CREDENTIALS",
-  "message": "The provided credentials do not match our records."
-}
-```
+### 4.2 `GET /api/v1/auth/me` & `POST /api/v1/auth/revoke`
+- `GET /auth/me` returns `user_id`, `name`, `email`, `roles`, and `permissions` (`["all"]` or `["manage_leads"]`).
+- `POST /auth/revoke` deletes `currentAccessToken()` and returns `{"status": "success", "message": "Token successfully revoked."}`.
 
----
+### 4.3 `GET /api/v1/services`
+Returns active services (`id`, `title`, `slug`, `desc`, `features`, `pricing_tiers`, `is_active`, `sort_order`) and plans (`id`, `name`, `price`, `period`, `desc`, `features`, `featured`).
 
-### 3.2 `GET /api/v1/auth/me`
-Test connection validity from the LeadHarvest extension settings panel.
-
-**Request Headers:**
-```http
-Authorization: Bearer 3|Kj8s9d7f6a5s4d3f2g1h...
-Accept: application/json
-```
+### 4.4 `POST /api/v1/leads/sync` (`throttle:60,1`)
+Validates `leads` (`1..250` items, `business_name` required). Deduplicates via `google_place_id` or `normalized_domain` + `primary_phone`, and skips leads matching `LeadOptOut`.
 
 **Response `200 OK`:**
 ```json
 {
   "status": "success",
   "data": {
-    "user_id": 1,
-    "name": "Aman Technical",
-    "email": "admin@amanprojects.com",
-    "roles": ["super-admin"],
-    "permissions": ["manage_leads", "approve_proposals"]
-  }
-}
-```
-
----
-
-### 3.3 `POST /api/v1/leads/sync`
-Synchronize one or more leads collected by the extension into the AmanProjects CRM.
-
-**Request Headers:**
-```http
-Authorization: Bearer 3|Kj8s9d7f6a5s4d3f2g1h...
-Content-Type: application/json
-Accept: application/json
-X-Idempotency-Key: c9d8e7f6-5a4b-3c2d-1e0f-9a8b7c6d5e4f
-```
-
-**Request Body:**
-```json
-{
-  "batch_metadata": {
-    "client_name": "LeadHarvest",
-    "client_version": "1.9.1",
-    "keyword": "digital marketing agency in mumbai",
-    "captured_at": "2026-11-14T12:30:00Z"
-  },
-  "leads": [
-    {
-      "business_name": "Apex Digital Solutions",
-      "category": "Marketing Agency",
-      "website": "https://apexdigital.in",
-      "primary_phone": "+919876543210",
-      "primary_email": "contact@apexdigital.in",
-      "address": "402, Platinum Tower, Andheri East, Mumbai, Maharashtra 400069",
-      "latitude": 19.1136,
-      "longitude": 72.8697,
-      "google_place_id": "ChIJN1t_tDeuEmsRUsoyG83frY4",
-      "google_cid": "1234567890123456789",
-      "rating": 4.6,
-      "review_count": 84,
-      "provenance_source": "extension_assisted",
-      "provenance_url": "https://www.google.com/maps/search/digital+marketing+agency+in+mumbai",
-      "contacts": [
-        {
-          "type": "email",
-          "value": "contact@apexdigital.in",
-          "is_primary": true
-        },
-        {
-          "type": "phone",
-          "value": "+91 98765 43210",
-          "is_primary": true
-        }
-      ],
-      "social_profiles": [
-        {
-          "platform": "linkedin",
-          "profile_url": "https://www.linkedin.com/company/apexdigital"
-        },
-        {
-          "platform": "instagram",
-          "profile_url": "https://www.instagram.com/apexdigital"
-        }
-      ]
-    }
-  ]
-}
-```
-
-**Response `200 OK` (Processed):**
-```json
-{
-  "status": "success",
-  "data": {
     "sync_batch_id": 42,
-    "idempotency_key": "c9d8e7f6-5a4b-3c2d-1e0f-9a8b7c6d5e4f",
+    "idempotency_key": "550e8400-e29b-41d4-a716-446655440000",
     "summary": {
       "total": 1,
       "inserted": 1,
       "updated": 0,
-      "duplicates_skipped": 0,
+      "skipped": 0,
       "failed": 0
     },
     "results": [
       {
-        "google_place_id": "ChIJN1t_tDeuEmsRUsoyG83frY4",
         "lead_id": 105,
+        "business_name": "Apex Digital Solutions",
         "action": "inserted",
         "status": "new"
       }
@@ -205,205 +336,51 @@ X-Idempotency-Key: c9d8e7f6-5a4b-3c2d-1e0f-9a8b7c6d5e4f
 }
 ```
 
-**Response `200 OK` (Idempotent Replay):**
-*If the exact same `X-Idempotency-Key` and payload are received again, the exact same response is returned without creating duplicates.*
+### 4.5 `GET /api/v1/leads` & `GET /api/v1/leads/{id}`
+- `GET /leads`: Supports query params `status`, `category`, `search`, `per_page` (`5..100`, default `15`), `page`.
+- `GET /leads/{id}`: Returns the lead with `contacts`, `social_profiles`, `opportunity_analyses`, `proposals.items`, and `integration_logs`.
 
----
+### 4.6 `POST /api/v1/leads/validate-contact` (`throttle:60,1`)
+Validates `1..50` items (`type` in `email,phone,mobile,whatsapp`, `value` required).
 
-### 3.4 `POST /api/v1/leads/validate-contact`
-Validates phone numbers or email addresses using offline syntax checkers and live DNS/network probes.
-
-**Request Body:**
-```json
-{
-  "items": [
-    {
-      "type": "email",
-      "value": "info@sampledomain.com"
-    },
-    {
-      "type": "phone",
-      "value": "+919876543210"
-    }
-  ]
-}
-```
+### 4.7 `POST /api/v1/leads/{id}/analyze`
+Runs `OpportunityAnalysisEngine` and transitions `status` from `new` to `analyzed`.
 
 **Response `200 OK`:**
 ```json
 {
   "status": "success",
   "data": {
-    "results": [
-      {
-        "type": "email",
-        "value": "info@sampledomain.com",
-        "normalized": "info@sampledomain.com",
-        "is_syntax_valid": true,
-        "is_disposable": false,
-        "has_mx_records": true,
-        "overall_valid": true
-      },
-      {
-        "type": "phone",
-        "value": "+919876543210",
-        "normalized": "+919876543210",
-        "is_e164_valid": true,
-        "country_code": "IN",
-        "line_type": "mobile",
-        "overall_valid": true
-      }
-    ]
-  }
-}
-```
-
----
-
-### 3.5 `POST /api/v1/leads/{id}/analyze`
-Analyzes a lead's digital presence and generates opportunity scores.
-
-**Response `200 OK`:**
-```json
-{
-  "status": "success",
-  "data": {
+    "id": 28,
     "lead_id": 105,
-    "analysis_id": 28,
-    "overall_opportunity_score": 78,
-    "scores": {
-      "web_presence": 35,
-      "mobile_readiness": 40,
-      "seo_optimization": 25,
-      "reputation_authority": 85
-    },
-    "identified_deficiencies": [
+    "overall_score": 62,
+    "web_score": 100,
+    "mobile_score": 25,
+    "seo_score": 35,
+    "reputation_score": 60,
+    "identified_gaps": [
       {
-        "code": "NO_MOBILE_VIEWPORT",
-        "severity": "high",
-        "description": "Website lacks responsive viewport tag and fails mobile audit."
-      },
-      {
-        "code": "MISSING_SCHEMA_MARKUP",
-        "severity": "medium",
-        "description": "No LocalBusiness or Organization JSON-LD structured data detected."
-      },
-      {
-        "code": "SLOW_TTFB",
-        "severity": "medium",
-        "description": "Server response time exceeds 1.8 seconds."
+        "code": "NO_WEBSITE",
+        "category": "web",
+        "severity": "critical",
+        "title": "Missing Business Website"
       }
     ],
     "recommended_services": [
       {
         "service_id": 1,
-        "service_title": "Custom Responsive Web Development",
-        "recommended_plan_id": 2,
-        "plan_title": "Professional Business Suite",
-        "standard_price": 25000,
-        "currency": "INR",
-        "fit_reason": "Addresses mobile-readiness deficit and modernizes tech stack."
+        "service_title": "Web Development",
+        "plan_id": 1,
+        "priority": "high"
       }
-    ]
+    ],
+    "analyzer_version": "1.0.0"
   }
 }
 ```
 
----
+### 4.8 `POST /api/v1/leads/{id}/proposals` (`201 Created`)
+Optional overrides: `title`, `currency` (`3` chars), `discount_amount`, `tax_amount`, and `items[]` (`service_id`, optional `plan_id`, `item_title`, `unit_price`, optional `quantity`). Always creates a `draft` proposal (`approved_at: null`).
 
-### 3.6 `POST /api/v1/leads/{id}/proposals`
-Creates a draft proposal for an analyzed lead. The proposal references database prices and defaults to `status: draft` requiring human approval.
-
-**Request Body:**
-```json
-{
-  "title": "Comprehensive Web Modernization & Mobile Optimization",
-  "currency": "INR",
-  "valid_until": "2026-12-14",
-  "items": [
-    {
-      "service_id": 1,
-      "plan_id": 2,
-      "item_title": "Professional Responsive Web Platform",
-      "item_description": "Full redesign with mobile-first layout, SEO optimization, and speed tuning.",
-      "unit_price": 25000,
-      "quantity": 1
-    }
-  ],
-  "discount_amount": 2000,
-  "terms_and_conditions": "50% upfront deposit, balance due upon project deployment."
-}
-```
-
-**Response `201 Created`:**
-```json
-{
-  "status": "success",
-  "data": {
-    "proposal_id": 14,
-    "proposal_number": "PROP-2026-0014",
-    "status": "draft",
-    "is_approved": false,
-    "subtotal": 25000.00,
-    "discount": 2000.00,
-    "total": 23000.00,
-    "public_view_token": "a1b2c3d4e5f6...",
-    "approval_notice": "Proposal requires human approval in the Admin Panel before dispatch."
-  }
-}
-```
-
----
-
-### 3.7 `POST /api/v1/leads/{id}/opt-out`
-Prospect privacy opt-out endpoint. Scrubs personal data and logs privacy hash.
-
-**Request Body:**
-```json
-{
-  "reason": "Business owner requested exclusion from prospecting."
-}
-```
-
-**Response `200 OK`:**
-```json
-{
-  "status": "success",
-  "message": "Lead successfully opted out and identifiable records scrubbed.",
-  "data": {
-    "lead_id": 105,
-    "is_opted_out": true,
-    "anonymized_at": "2026-11-14T12:45:00Z"
-  }
-}
-```
-
----
-
-## 4. API Error Handling (RFC 7807)
-
-When an error occurs, the API returns standard HTTP error codes with detailed JSON payloads:
-
-```json
-{
-  "type": "https://amanprojects.com/errors/validation-error",
-  "title": "Validation Failed",
-  "status": 422,
-  "detail": "The primary_phone must be formatted in valid E.164 notation.",
-  "invalid_params": [
-    {
-      "name": "leads.0.primary_phone",
-      "reason": "Invalid international phone format."
-    }
-  ]
-}
-```
-
-### Common Error Codes:
-- `400 BAD_REQUEST`: Missing headers, invalid payload syntax.
-- `401 UNAUTHORIZED`: Invalid, revoked, or expired Bearer token.
-- `403 FORBIDDEN`: Insufficient role permissions or account deactivated.
-- `409 CONFLICT`: Idempotency key mismatch with distinct payload hash.
-- `422 UNPROCESSABLE_ENTITY`: Schema validation errors.
-- `429 TOO_MANY_REQUESTS`: Rate limit exceeded (`throttle:60,1`).
-- `500 INTERNAL_SERVER_ERROR`: Unhandled server exception (logged in `storage/logs`).
+### 4.9 `POST /api/v1/leads/{id}/opt-out`
+Stores SHA-256 hashes of email/domain/phone in `lead_opt_outs`, scrubs PII (`primary_phone`, `primary_email`, `address`), deletes child contacts, and sets `is_opted_out = true` and `status = disqualified`.

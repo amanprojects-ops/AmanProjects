@@ -31,6 +31,7 @@ Route::middleware(MaintenanceMiddleware::class)->group(function () {
     Route::get('/contact', [HomeController::class, 'showContactForm'])->name('contact');
     Route::get('/terms', [HomeController::class, 'terms'])->name('terms');
     Route::get('/privacy', [HomeController::class, 'privacy'])->name('privacy');
+    Route::get('/api-docs', [HomeController::class, 'apiDocs'])->name('api.docs');
 
     // Legacy _lagcy PHP URL Compatibility (Zero Broken URLs)
     Route::get('/services.php', function (Request $request) {
@@ -48,7 +49,7 @@ Route::middleware(MaintenanceMiddleware::class)->group(function () {
 
     // Direct Service Landing Pages (/{slug})
     Route::get('/{slug}', [HomeController::class, 'serviceShow'])
-        ->where('slug', '^(?!admin$|login$|logout$|sitemap$|services$|videos$|blog$|project$|projects$|category$|about$|contact$|terms$|privacy$|llms$|feed$|rss$|api$|up$)[a-zA-Z0-9\-]+$')
+        ->where('slug', '^(?!admin$|login$|logout$|sitemap$|services$|videos$|blog$|project$|projects$|category$|about$|contact$|terms$|privacy$|api-docs$|llms$|feed$|rss$|api$|up$)[a-zA-Z0-9\-]+$')
         ->name('services.direct');
 });
 
