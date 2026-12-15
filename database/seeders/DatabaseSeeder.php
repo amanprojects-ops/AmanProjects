@@ -13,6 +13,8 @@ class DatabaseSeeder extends Seeder
             AdminUserSeeder::class,
             SettingSeeder::class,
             DemoDataSeeder::class,
+            ServiceDataSeeder::class,
+            LagcyIntegrationSeeder::class,
         ]);
     }
 }
