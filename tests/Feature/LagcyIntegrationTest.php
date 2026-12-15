@@ -273,3 +273,37 @@ test('authenticated admin can create, update, and delete videos', function () {
 
     expect(Video::find($created->id))->toBeNull();
 });
+
+test('developer api integration docs render all 11 endpoints with php, js, axios, and python snippets', function () {
+    seedLagcyFixtures();
+
+    $catalogEndpoints = \App\Support\ApiDocsCatalog::endpoints();
+    expect(count($catalogEndpoints))->toBe(11);
+
+    $response = $this->get('/api-docs')->assertOk();
+    $response->assertSee('lagcy-theme.css', false);
+    $response->assertSee('/api/v1/auth/token', false);
+    $response->assertSee('/api/v1/auth/me', false);
+    $response->assertSee('/api/v1/auth/revoke', false);
+    $response->assertSee('/api/v1/services', false);
+    $response->assertSee('/api/v1/leads/sync', false);
+    $response->assertSee('/api/v1/leads/{id}/proposals', false);
+    $response->assertSee('/api/v1/leads/{id}/opt-out', false);
+    $response->assertSee('AmanProjectsClient', false);
+    $response->assertSee('curl_init(', false);
+    $response->assertSee('await fetch(', false);
+    $response->assertSee('axios.create(', false);
+    $response->assertSee('import requests', false);
+});
+
+test('admin api tokens page renders copy-paste quick integration snippets', function () {
+    $fx = seedLagcyFixtures();
+
+    $this->actingAs($fx['user'])
+        ->get('/admin/api-tokens')
+        ->assertOk()
+        ->assertSee('AmanProjectsClient.php', false)
+        ->assertSee('amanprojects-client.js', false)
+        ->assertSee('amanprojects-axios.js', false)
+        ->assertSee('amanprojects_client.py', false);
+});
