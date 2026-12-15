@@ -1,309 +1,208 @@
 @extends('layouts.app')
 
-@section('title', 'Projects — ' . ($settings['site_title'] ?? 'AmanProjects'))
-@section('meta_description', 'Explore our portfolio of custom software, web applications, and digital products built by AmanProjects.')
+@php
+    $siteName = $settings['site_name'] ?? 'AmanProjects';
+    $canonicalUrl = route('projects');
+    $currentPage = method_exists($projects, 'currentPage') ? $projects->currentPage() : 1;
+@endphp
 
-@push('styles')
-<style>
-    /* ── Project Hero ── */
-    .project-hero {
-        padding: 7rem 0 4rem;
-        text-align: center;
-        position: relative;
-    }
-    .project-hero-badge {
-        display: inline-flex; align-items: center; gap: 8px;
-        padding: 6px 16px;
-        background: rgba(6,182,212,0.1);
-        border: 1px solid rgba(6,182,212,0.2);
-        border-radius: 99px;
-        font-size: 12px; font-weight: 600; letter-spacing: 0.08em;
-        text-transform: uppercase; color: #06b6d4;
-        margin-bottom: 20px;
-    }
-    .project-hero h1 {
-        font-family: 'Space Grotesk', sans-serif;
-        font-size: clamp(2.2rem, 5vw, 3.5rem);
-        font-weight: 700; color: #f1f5f9;
-        line-height: 1.15; margin-bottom: 16px;
-    }
-    .project-hero h1 span {
-        background: linear-gradient(135deg, #06b6d4, #0ea5e9, #38bdf8);
-        -webkit-background-clip: text; -webkit-text-fill-color: transparent;
-        background-clip: text;
-    }
-    .project-hero p {
-        font-size: 1.05rem; color: #94a3b8;
-        max-width: 520px; margin: 0 auto;
-        line-height: 1.7;
+@section('title', 'Portfolio & Software Projects — ' . $siteName)
+@section('meta_description', 'Explore real-world web platforms, SaaS applications, cybersecurity tools, and custom software engineered by ' . $siteName . '.')
+@section('canonical', $canonicalUrl)
+
+@push('schema')
+@php
+    $itemListElements = [];
+    foreach ($projects as $idx => $proj) {
+        $itemListElements[] = [
+            '@type' => 'ListItem',
+            'position' => $idx + 1,
+            'name' => $proj->title,
+            'url' => route('project.show', $proj->slug),
+        ];
     }
 
-    /* ── Section ── */
-    .project-section { padding: 0 0 6rem; }
-    .proj-container { max-width: 1200px; margin: 0 auto; padding: 0 24px; }
-
-    /* ── Grid ── */
-    .project-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
-        gap: 28px;
-    }
-
-    /* ── Card ── */
-    .project-card {
-        background: rgba(13, 21, 38, 0.6);
-        backdrop-filter: blur(16px);
-        -webkit-backdrop-filter: blur(16px);
-        border: 1px solid rgba(6,182,212,0.1);
-        border-radius: 20px;
-        overflow: hidden;
-        display: flex; flex-direction: column;
-        transition: all 0.3s ease;
-    }
-    .project-card:hover {
-        transform: translateY(-6px);
-        border-color: rgba(6,182,212,0.35);
-        box-shadow: 0 20px 40px rgba(0,0,0,0.4), 0 0 30px rgba(6,182,212,0.08);
-    }
-    .project-card-image {
-        position: relative; overflow: hidden;
-        height: 210px; flex-shrink: 0;
-    }
-    .project-card-image img {
-        width: 100%; height: 100%; object-fit: cover;
-        transition: transform 0.4s ease;
-    }
-    .project-card:hover .project-card-image img {
-        transform: scale(1.06);
-    }
-    .project-card-image-placeholder {
-        width: 100%; height: 100%;
-        background: linear-gradient(135deg, rgba(6,182,212,0.15), rgba(14,165,233,0.08));
-        display: flex; align-items: center; justify-content: center;
-        font-size: 40px; color: rgba(6,182,212,0.3);
-    }
-    .project-card-featured {
-        position: absolute; top: 14px; left: 14px;
-        padding: 4px 12px;
-        background: rgba(6,182,212,0.15);
-        backdrop-filter: blur(8px);
-        border: 1px solid rgba(6,182,212,0.25);
-        border-radius: 99px;
-        font-size: 11px; font-weight: 600;
-        color: #06b6d4; text-transform: uppercase;
-        letter-spacing: 0.05em;
-    }
-    .project-card-body {
-        padding: 24px;
-        display: flex; flex-direction: column;
-        flex: 1;
-    }
-    .project-card-title {
-        font-family: 'Space Grotesk', sans-serif;
-        font-size: 18px; font-weight: 700;
-        color: #f1f5f9; line-height: 1.4;
-        margin-bottom: 10px;
-        text-decoration: none;
-        display: block;
-        transition: color 0.2s;
-    }
-    .project-card-title:hover { color: #06b6d4; }
-    .project-card-desc {
-        font-size: 13.5px; color: #64748b;
-        line-height: 1.7; flex: 1; margin-bottom: 14px;
-    }
-    .project-card-tags {
-        display: flex; flex-wrap: wrap; gap: 6px;
-        margin-bottom: 18px;
-    }
-    .project-card-tag {
-        padding: 3px 10px;
-        background: rgba(6,182,212,0.08);
-        border: 1px solid rgba(6,182,212,0.12);
-        border-radius: 99px;
-        font-size: 11px; font-weight: 500; color: #06b6d4;
-    }
-    .project-card-footer {
-        display: flex; align-items: center; justify-content: space-between;
-        padding-top: 16px;
-        border-top: 1px solid rgba(255,255,255,0.05);
-        gap: 10px;
-    }
-    .btn-view-project {
-        display: inline-flex; align-items: center; gap: 7px;
-        padding: 8px 18px;
-        background: rgba(6,182,212,0.1);
-        border: 1px solid rgba(6,182,212,0.2);
-        border-radius: 99px;
-        font-size: 13px; font-weight: 600; color: #06b6d4;
-        text-decoration: none;
-        transition: all 0.2s;
-    }
-    .btn-view-project:hover {
-        background: rgba(6,182,212,0.2);
-        border-color: rgba(6,182,212,0.45);
-        color: #22d3ee;
-        gap: 10px;
-    }
-    .btn-view-project i { font-size: 11px; }
-    .project-card-links {
-        display: flex; gap: 8px;
-    }
-    .project-card-links a {
-        display: inline-flex; align-items: center; justify-content: center;
-        width: 34px; height: 34px;
-        background: rgba(255,255,255,0.04);
-        border: 1px solid rgba(255,255,255,0.08);
-        border-radius: 50%;
-        color: #64748b; font-size: 14px;
-        text-decoration: none;
-        transition: all 0.2s;
-    }
-    .project-card-links a:hover {
-        background: rgba(6,182,212,0.12);
-        border-color: rgba(6,182,212,0.3);
-        color: #06b6d4;
-    }
-
-    /* ── Empty state ── */
-    .project-empty {
-        grid-column: 1 / -1;
-        text-align: center; padding: 60px 20px;
-    }
-    .project-empty .empty-icon {
-        font-size: 52px; color: rgba(6,182,212,0.2); margin-bottom: 16px;
-    }
-    .project-empty p { color: #475569; font-size: 15px; }
-
-    /* ── Pagination ── */
-    .project-pagination {
-        margin-top: 48px;
-        display: flex; justify-content: center;
-    }
-    .project-pagination nav {
-        display: flex; align-items: center; gap: 6px;
-    }
-
-    @media (max-width: 640px) {
-        .project-grid { grid-template-columns: 1fr; }
-        .project-hero { padding: 6rem 0 3rem; }
-    }
-</style>
+    $projectSchema = [
+        '@context' => 'https://schema.org',
+        '@graph' => [
+            [
+                '@type' => 'CollectionPage',
+                'name' => 'Portfolio & Software Projects — ' . $siteName,
+                'url' => $canonicalUrl,
+                'description' => 'Portfolio of web applications, SaaS products, and custom software built by ' . $siteName . '.',
+                'mainEntity' => [
+                    '@type' => 'ItemList',
+                    'numberOfItems' => count($itemListElements),
+                    'itemListElement' => $itemListElements,
+                ],
+            ],
+            [
+                '@type' => 'BreadcrumbList',
+                'itemListElement' => [
+                    ['@type' => 'ListItem', 'position' => 1, 'name' => 'Home', 'item' => url('/')],
+                    ['@type' => 'ListItem', 'position' => 2, 'name' => 'Projects', 'item' => $canonicalUrl],
+                ],
+            ],
+        ],
+    ];
+@endphp
+<script type="application/ld+json">{!! json_encode($projectSchema, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) !!}</script>
 @endpush
 
 @section('content')
+<section class="tb-page-hero">
+    <div class="container">
+        <nav aria-label="Breadcrumb">
+            <ol class="tb-breadcrumb">
+                <li><a href="{{ route('home') }}">Home</a></li>
+                <li aria-hidden="true">/</li>
+                <li>Projects</li>
+            </ol>
+        </nav>
 
-<!-- Nav -->
-@if(view()->exists('partials.nav'))
-    @include('partials.nav')
-@endif
-
-<!-- Hero -->
-<section class="project-hero">
-    <div class="proj-container">
-        <div class="project-hero-badge" data-aos="fade-down">
-            <i class="fa-solid fa-code"></i> Our Portfolio
+        <div class="row align-items-center g-4">
+            <div class="col-lg-8">
+                <span class="tb-section-badge" style="background: rgba(255,102,0,0.18); color: #ff9f5a;">
+                    <i class="fa-solid fa-layer-group me-1"></i> Engineering Case Studies
+                </span>
+                <h1 class="display-5 fw-bold text-white mt-2 mb-3">
+                    Production <span style="color: var(--tb-primary);">Software &amp; Web Projects</span>
+                </h1>
+                <p class="lead mb-0" style="color: #94a3b8; max-width: 660px;">
+                    Custom SaaS applications, high-conversion business websites, automation pipelines, and security-hardened web systems crafted for speed and reliability.
+                </p>
+            </div>
+            <div class="col-lg-4 text-lg-end">
+                <a href="{{ route('contact') }}" class="tb-btn-primary">
+                    <i class="fa-solid fa-paper-plane"></i> Discuss Your Project
+                </a>
+            </div>
         </div>
-        <h1 data-aos="fade-up" data-aos-delay="50">
-            Our <span>Projects</span>
-        </h1>
-        <p data-aos="fade-up" data-aos-delay="100">
-            Explore our portfolio of custom software, web applications, and digital products crafted with precision.
-        </p>
     </div>
 </section>
 
-<!-- Projects Listing -->
-<section class="project-section" aria-labelledby="projects-page-heading">
-    <div class="proj-container">
+<section class="tb-section tb-bg-light">
+    <div class="container">
+        @if($projects->count() > 0)
+            <div class="row g-4">
+                @foreach($projects as $project)
+                    <div class="col-md-6 col-lg-4">
+                        <article class="tb-project-card">
+                            <a href="{{ route('project.show', $project->slug) }}" class="tb-card-media d-block text-decoration-none">
+                                @if($project->thumbnail_image)
+                                    <img src="@fileUrl($project->thumbnail_image)"
+                                         alt="{{ $project->title }}"
+                                         loading="lazy">
+                                @else
+                                    <div class="w-100 h-100 d-flex flex-column align-items-center justify-content-center text-center p-4"
+                                         style="background: linear-gradient(135deg, #0d1b2a, #1b2838);">
+                                        <i class="fa-solid fa-laptop-code fs-1 mb-2" style="color: var(--tb-primary);"></i>
+                                        <span class="text-white-50 small fw-semibold">{{ \Illuminate\Support\Str::limit($project->title, 36) }}</span>
+                                    </div>
+                                @endif
 
-        <div class="project-grid">
-            @forelse($projects as $project)
-                <article class="project-card" data-aos="fade-up" data-aos-delay="{{ $loop->index * 60 }}">
-
-                    <!-- Image -->
-                    <div class="project-card-image">
-                        @if($project->thumbnail_image)
-                            <a href="{{ route('project.show', $project->slug) }}" title="{{ $project->title }}">
-                                <img src="@fileUrl($project->thumbnail_image)"
-                                     alt="{{ $project->title }}"
-                                     title="{{ $project->title }}"
-                                     loading="lazy"
-                                     width="600" height="337"
-                                     onerror="this.parentElement.innerHTML='<div class=\'project-card-image-placeholder\'><i class=\'fa-solid fa-folder-open\'></i></div>'">
+                                @if($project->featured)
+                                    <span class="tb-video-category" style="background: var(--tb-primary);">
+                                        <i class="fa-solid fa-star me-1"></i> Featured
+                                    </span>
+                                @endif
                             </a>
+
+                            <div class="tb-card-body">
+                                <h2 class="tb-video-title h5">
+                                    <a href="{{ route('project.show', $project->slug) }}">{{ $project->title }}</a>
+                                </h2>
+                                <p class="tb-video-desc">
+                                    {{ \Illuminate\Support\Str::limit(strip_tags($project->description ?? ''), 125) }}
+                                </p>
+
+                                @if(!empty($project->tech_stack_array))
+                                    <div class="d-flex flex-wrap gap-1 mb-3">
+                                        @foreach(array_slice($project->tech_stack_array, 0, 4) as $tech)
+                                            <span class="tb-tech-pill">{{ $tech }}</span>
+                                        @endforeach
+                                        @if(count($project->tech_stack_array) > 4)
+                                            <span class="tb-tech-pill">+{{ count($project->tech_stack_array) - 4 }}</span>
+                                        @endif
+                                    </div>
+                                @endif
+
+                                <div class="tb-video-meta">
+                                    <a href="{{ route('project.show', $project->slug) }}" class="fw-semibold text-decoration-none" style="color: var(--tb-primary);">
+                                        Case Study <i class="fa-solid fa-arrow-right ms-1"></i>
+                                    </a>
+                                    <div class="d-flex align-items-center gap-3">
+                                        @if($project->live_demo_link)
+                                            <a href="{{ $project->live_demo_link }}" target="_blank" rel="noopener noreferrer"
+                                               class="text-decoration-none text-secondary" title="Live Demo" aria-label="Live Demo for {{ $project->title }}">
+                                                <i class="fa-solid fa-arrow-up-right-from-square"></i>
+                                            </a>
+                                        @endif
+                                        @if($project->github_link)
+                                            <a href="{{ $project->github_link }}" target="_blank" rel="noopener noreferrer"
+                                               class="text-decoration-none text-secondary" title="Source Code" aria-label="GitHub repository for {{ $project->title }}">
+                                                <i class="fa-brands fa-github"></i>
+                                            </a>
+                                        @endif
+                                    </div>
+                                </div>
+                            </div>
+                        </article>
+                    </div>
+                @endforeach
+            </div>
+
+            @if(method_exists($projects, 'hasPages') && $projects->hasPages())
+                <nav class="tb-pagination mt-5" aria-label="Projects pagination">
+                    @if($projects->onFirstPage())
+                        <span class="opacity-50" aria-disabled="true"><i class="fa-solid fa-chevron-left"></i></span>
+                    @else
+                        <a href="{{ $projects->previousPageUrl() }}" rel="prev" aria-label="Previous page"><i class="fa-solid fa-chevron-left"></i></a>
+                    @endif
+
+                    @for($page = 1; $page <= $projects->lastPage(); $page++)
+                        @if($page === $currentPage)
+                            <span class="active" aria-current="page">{{ $page }}</span>
                         @else
-                            <div class="project-card-image-placeholder">
-                                <i class="fa-solid fa-folder-open"></i>
-                            </div>
+                            <a href="{{ $projects->url($page) }}">{{ $page }}</a>
                         @endif
+                    @endfor
 
-                        @if($project->featured)
-                            <span class="project-card-featured">
-                                <i class="fa-solid fa-star" style="margin-right:3px;font-size:9px"></i> Featured
-                            </span>
-                        @endif
-                    </div>
-
-                    <!-- Body -->
-                    <div class="project-card-body">
-                        <a href="{{ route('project.show', $project->slug) }}" class="project-card-title">
-                            {{ $project->title }}
-                        </a>
-
-                        <p class="project-card-desc">
-                            {{ Str::limit(strip_tags($project->description), 120) }}
-                        </p>
-
-                        @if($project->tech_stack_tags)
-                            <div class="project-card-tags">
-                                @foreach(array_slice($project->tech_stack_array, 0, 4) as $tag)
-                                    <span class="project-card-tag">{{ $tag }}</span>
-                                @endforeach
-                                @if(count($project->tech_stack_array) > 4)
-                                    <span class="project-card-tag">+{{ count($project->tech_stack_array) - 4 }}</span>
-                                @endif
-                            </div>
-                        @endif
-
-                        <div class="project-card-footer">
-                            <a href="{{ route('project.show', $project->slug) }}" class="btn-view-project" aria-label="View {{ $project->title }}">
-                                View Project <i class="fa-solid fa-arrow-right"></i>
-                            </a>
-                            <div class="project-card-links">
-                                @if($project->github_link)
-                                    <a href="{{ $project->github_link }}" target="_blank" rel="noopener noreferrer" title="GitHub" aria-label="GitHub repository for {{ $project->title }}">
-                                        <i class="fa-brands fa-github"></i>
-                                    </a>
-                                @endif
-                                @if($project->live_demo_link)
-                                    <a href="{{ $project->live_demo_link }}" target="_blank" rel="noopener noreferrer" title="Live Demo" aria-label="Live demo of {{ $project->title }}">
-                                        <i class="fa-solid fa-arrow-up-right-from-square"></i>
-                                    </a>
-                                @endif
-                            </div>
-                        </div>
-                    </div>
-
-                </article>
-            @empty
-                <div class="project-empty" data-aos="fade-up">
-                    <div class="empty-icon"><i class="fa-solid fa-folder-open"></i></div>
-                    <p>No projects published yet. Check back soon!</p>
-                </div>
-            @endforelse
-        </div>
-
-        {{-- Pagination --}}
-        @if($projects->hasPages())
-            <div class="project-pagination">
-                {{ $projects->links() }}
+                    @if($projects->hasMorePages())
+                        <a href="{{ $projects->nextPageUrl() }}" rel="next" aria-label="Next page"><i class="fa-solid fa-chevron-right"></i></a>
+                    @else
+                        <span class="opacity-50" aria-disabled="true"><i class="fa-solid fa-chevron-right"></i></span>
+                    @endif
+                </nav>
+            @endif
+        @else
+            <div class="tb-content-card text-center py-5">
+                <i class="fa-solid fa-folder-open fs-1 mb-3" style="color: var(--tb-primary);"></i>
+                <h2 class="h4 fw-bold mb-2">Projects Showcase Updating</h2>
+                <p class="text-muted mb-4">We are preparing detailed case studies for our latest builds. Reach out to view private demos.</p>
+                <a href="{{ route('contact') }}" class="tb-btn-primary">Request Live Demo</a>
             </div>
         @endif
-
     </div>
 </section>
 
-@include('partials.footer')
-
+<section class="tb-cta-section">
+    <div class="container">
+        <div class="tb-cta-box">
+            <div class="tb-cta-icon"><i class="fa-solid fa-rocket"></i></div>
+            <h2 class="text-white fw-bold mb-2">Need a Custom Product Like These?</h2>
+            <p class="mb-4" style="color: #94a3b8; max-width: 560px; margin-inline: auto;">
+                From rapid MVP launches to scalable enterprise platforms, {{ $siteName }} delivers clean code and measurable results.
+            </p>
+            <div class="d-flex flex-wrap justify-content-center gap-3">
+                <a href="{{ route('contact') }}" class="tb-btn-primary">
+                    <i class="fa-solid fa-paper-plane"></i> Start a Project
+                </a>
+                <a href="{{ route('services.index') }}" class="tb-btn-outline-light">
+                    Explore Services <i class="fa-solid fa-arrow-right"></i>
+                </a>
+            </div>
+        </div>
+    </div>
+</section>
 @endsection
