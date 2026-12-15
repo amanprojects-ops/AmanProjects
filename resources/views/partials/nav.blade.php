@@ -1,168 +1,105 @@
 @php
-    $isHome = request()->routeIs('home');
-    $siteName = $settings['site_name'] ?? 'AmanProjects';
-    
-    // Split site name into two parts for gradient styling
-    if (preg_match('/^([A-Z][a-z]+)([A-Z].*)$/', $siteName, $matches)) {
-        $firstWord = $matches[1];
-        $secondWord = $matches[2];
-    } else {
-        $parts = explode(' ', $siteName, 2);
-        $firstWord = $parts[0] ?? 'Aman';
-        $secondWord = $parts[1] ?? 'Projects';
-    }
+    $navSettings = $settings ?? ($data->settings ?? []);
+    $siteName = $navSettings['site_name'] ?? 'AmanProjects';
+    $siteTagline = $navSettings['site_tagline'] ?? 'Custom Software, SaaS & Tech Solutions';
+    $initials = strtoupper(substr(preg_replace('/[^A-Za-z]/', '', $siteName), 0, 2) ?: 'AP');
+    $youtubeUrl = $navSettings['youtube_channel'] ?? '';
 @endphp
 
-{{-- ======================================================
-     GLOBAL UNIFIED NAVBAR (Driven by Cached DB Settings)
-====================================================== --}}
-<header
-    id="mainNavbar"
-    x-data="{ open: false, scrolled: false }"
-    @scroll.window="scrolled = (window.scrollY > 40)"
-    :class="scrolled ? 'bg-navy-900/95 backdrop-blur-xl shadow-lg shadow-cyan-500/5 border-b border-cyan-500/10' : 'bg-navy-950/80 backdrop-blur-md border-b border-cyan-500/10'"
-    class="sticky top-0 z-50 transition-all duration-300 w-full">
-    <div class="max-w-7xl mx-auto px-4 md:px-8">
-        <div class="flex items-center justify-between h-16">
-
-            {{-- LOGO / BRAND --}}
-            <a href="{{ route('home') }}" class="flex items-center gap-2 group" aria-label="{{ $siteName }} — Home">
-                @if(!empty($settings['logo']))
-                    <img src="@fileUrl($settings['logo'])" alt="{{ $siteName }} logo" width="180" height="36" class="h-9 w-auto max-w-[180px] object-contain transition-all duration-200" fetchpriority="high">
+<header>
+    <nav class="navbar navbar-expand-lg navbar-dark tb-navbar fixed-top" id="mainNav" aria-label="Main navigation">
+        <div class="container">
+            {{-- Brand Logo --}}
+            <a class="navbar-brand tb-brand" href="{{ route('home') }}">
+                @if(!empty($navSettings['logo']))
+                    <img src="@fileUrl($navSettings['logo'])" alt="{{ $siteName }} logo" height="40" style="height:40px;width:auto;object-fit:contain;">
                 @else
-                    <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-cyan-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-cyan-500/30 group-hover:shadow-cyan-500/50 transition-all" aria-hidden="true">
-                        <span class="text-white font-bold text-sm">
-                            {{ strtoupper(substr($firstWord, 0, 1) . substr($secondWord, 0, 1)) }}
-                        </span>
-                    </div>
-                    <span class="font-bold text-xl text-white tracking-tight">
-                        {{ $firstWord }}<span class="text-cyan-400">{{ $secondWord }}</span><span class="text-cyan-500 ml-0.5">.</span>
-                    </span>
+                    <div class="tb-logo-icon" aria-hidden="true">{{ $initials }}</div>
                 @endif
+                <span class="tb-brand-text">
+                    {{ $siteName }}
+                    <small>{{ \Illuminate\Support\Str::limit($siteTagline, 36) }}</small>
+                </span>
             </a>
 
-            {{-- DESKTOP NAVIGATION LINKS --}}
-            <nav class="hidden md:flex items-center gap-1" aria-label="Main navigation">
-                <a href="{{ $isHome ? '#home' : route('home') }}"
-                   class="px-3.5 py-2 text-slate-300 hover:text-cyan-400 text-sm font-medium rounded-lg hover:bg-cyan-500/10 transition-all duration-200 relative group flex items-center gap-1.5">
-                    <i class="fa-solid fa-house text-xs text-cyan-400/80"></i> Home
-                </a>
-
-                @if($settings['services_enabled'] ?? false)
-                    <a href="{{ $isHome ? '#services' : route('home') . '#services' }}"
-                       class="px-3.5 py-2 text-slate-300 hover:text-cyan-400 text-sm font-medium rounded-lg hover:bg-cyan-500/10 transition-all duration-200 relative group">
-                        Services
-                    </a>
-                @endif
-
-                @if($settings['about_enabled'] ?? true)
-                    <a href="{{ route('about') }}"
-                       class="px-3.5 py-2 {{ request()->routeIs('about') ? 'text-cyan-400 bg-cyan-500/10 font-semibold' : 'text-slate-300 hover:text-cyan-400' }} text-sm font-medium rounded-lg hover:bg-cyan-500/10 transition-all duration-200 relative group">
-                        About
-                    </a>
-                @endif
-
-                @if($settings['projects_enabled'] ?? false)
-                    <a href="{{ $isHome ? '#products' : route('home') . '#products' }}"
-                       class="px-3.5 py-2 text-slate-300 hover:text-cyan-400 text-sm font-medium rounded-lg hover:bg-cyan-500/10 transition-all duration-200 relative group">
-                        Products
-                    </a>
-                @endif
-
-                @if($settings['skills_enabled'] ?? false)
-                    <a href="{{ $isHome ? '#skills' : route('home') . '#skills' }}"
-                       class="px-3.5 py-2 text-slate-300 hover:text-cyan-400 text-sm font-medium rounded-lg hover:bg-cyan-500/10 transition-all duration-200 relative group">
-                        Skills
-                    </a>
-                @endif
-
-                @if($settings['pricing_enabled'] ?? false)
-                    <a href="{{ $isHome ? '#pricing' : route('home') . '#pricing' }}"
-                       class="px-3.5 py-2 text-slate-300 hover:text-cyan-400 text-sm font-medium rounded-lg hover:bg-cyan-500/10 transition-all duration-200 relative group">
-                        Pricing
-                    </a>
-                @endif
-
-                @if($settings['blog_enabled'] ?? false)
-                    <a href="{{ route('blog') }}"
-                       class="px-3.5 py-2 {{ request()->routeIs('blog*') ? 'text-cyan-400 bg-cyan-500/10 font-semibold' : 'text-slate-300 hover:text-cyan-400' }} text-sm font-medium rounded-lg hover:bg-cyan-500/10 transition-all duration-200 relative group flex items-center gap-1.5">
-                        <i class="fa-solid fa-newspaper text-xs text-cyan-400/80"></i> Blog
-                    </a>
-                @endif
-
-                @if($settings['contact_enabled'] ?? true)
-                    <a href="{{ route('contact') }}"
-                       class="ml-3 px-4 py-2 {{ request()->routeIs('contact') ? 'from-cyan-400 to-indigo-500 ring-2 ring-cyan-400' : 'from-cyan-500 to-indigo-600' }} bg-gradient-to-r text-white text-sm font-semibold rounded-lg shadow-md shadow-cyan-500/20 hover:shadow-cyan-500/40 hover:scale-105 transition-all duration-200 flex items-center gap-1.5">
-                        <i class="fa-solid fa-envelope text-xs"></i> Contact
-                    </a>
-                @endif
-            </nav>
-
-            {{-- MOBILE HAMBURGER BUTTON --}}
-            <button @click="open = !open" class="md:hidden text-slate-300 hover:text-cyan-400 transition-colors p-2 rounded-lg hover:bg-cyan-500/10" aria-label="Toggle menu" :aria-expanded="open">
-                <svg x-show="!open" class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
-                <svg x-show="open" class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" x-cloak><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+            {{-- Mobile Toggle --}}
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav"
+                    aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
+                <span class="navbar-toggler-icon"></span>
             </button>
+
+            {{-- Navigation Links --}}
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav ms-auto align-items-lg-center gap-lg-1">
+                    <li class="nav-item">
+                        <a class="nav-link {{ request()->routeIs('home') ? 'active' : '' }}" href="{{ route('home') }}">
+                            <i class="fa-solid fa-house me-1"></i> Home
+                        </a>
+                    </li>
+
+                    @if($navSettings['services_enabled'] ?? true)
+                        <li class="nav-item">
+                            <a class="nav-link {{ request()->routeIs('services.*') ? 'active' : '' }}" href="{{ route('services.index') }}">
+                                <i class="fa-solid fa-layer-group me-1"></i> Services
+                            </a>
+                        </li>
+                    @endif
+
+                    @if($navSettings['videos_enabled'] ?? true)
+                        <li class="nav-item">
+                            <a class="nav-link {{ request()->routeIs('videos.*') ? 'active' : '' }}" href="{{ route('videos.index') }}">
+                                <i class="fa-solid fa-video me-1"></i> Videos
+                            </a>
+                        </li>
+                    @endif
+
+                    @if($navSettings['projects_enabled'] ?? true)
+                        <li class="nav-item">
+                            <a class="nav-link {{ request()->routeIs('projects', 'project.*') ? 'active' : '' }}" href="{{ route('projects') }}">
+                                <i class="fa-solid fa-diagram-project me-1"></i> Projects
+                            </a>
+                        </li>
+                    @endif
+
+                    @if($navSettings['blog_enabled'] ?? true)
+                        <li class="nav-item">
+                            <a class="nav-link {{ request()->routeIs('blog*', 'category.*') ? 'active' : '' }}" href="{{ route('blog') }}">
+                                <i class="fa-solid fa-newspaper me-1"></i> Blog
+                            </a>
+                        </li>
+                    @endif
+
+                    @if($navSettings['about_enabled'] ?? true)
+                        <li class="nav-item">
+                            <a class="nav-link {{ request()->routeIs('about') ? 'active' : '' }}" href="{{ route('about') }}">
+                                <i class="fa-solid fa-circle-info me-1"></i> About
+                            </a>
+                        </li>
+                    @endif
+
+                    @if($navSettings['contact_enabled'] ?? true)
+                        <li class="nav-item">
+                            <a class="nav-link {{ request()->routeIs('contact') ? 'active' : '' }}" href="{{ route('contact') }}">
+                                <i class="fa-solid fa-envelope me-1"></i> Contact
+                            </a>
+                        </li>
+                    @endif
+
+                    @if(!empty($youtubeUrl))
+                        <li class="nav-item ms-lg-2 mt-2 mt-lg-0">
+                            <a class="btn tb-btn-youtube btn-sm px-3 py-2" href="{{ $youtubeUrl }}" target="_blank" rel="noopener noreferrer">
+                                <i class="fa-brands fa-youtube me-1"></i> YouTube
+                            </a>
+                        </li>
+                    @else
+                        <li class="nav-item ms-lg-2 mt-2 mt-lg-0">
+                            <a class="btn tb-btn-primary btn-sm px-3 py-2" href="{{ route('contact') }}">
+                                <i class="fa-solid fa-rocket me-1"></i> Start Project
+                            </a>
+                        </li>
+                    @endif
+                </ul>
+            </div>
         </div>
-
-        {{-- MOBILE DROPDOWN MENU --}}
-        <div
-            x-show="open"
-            x-transition:enter="transition ease-out duration-200"
-            x-transition:enter-start="opacity-0 -translate-y-2"
-            x-transition:enter-end="opacity-100 translate-y-0"
-            x-transition:leave="transition ease-in duration-150"
-            x-transition:leave-start="opacity-100 translate-y-0"
-            x-transition:leave-end="opacity-0 -translate-y-2"
-            class="md:hidden bg-navy-900/95 backdrop-blur-xl border-t border-cyan-500/10 py-4 px-2 space-y-1 rounded-b-2xl shadow-xl">
-            
-            <a href="{{ $isHome ? '#home' : route('home') }}" @click="open = false" class="block px-4 py-2.5 text-slate-300 hover:text-cyan-400 hover:bg-cyan-500/10 rounded-xl text-base font-medium transition-all">
-                <i class="fa-solid fa-house w-6 text-cyan-400"></i> Home
-            </a>
-
-            @if($settings['services_enabled'] ?? false)
-                <a href="{{ $isHome ? '#services' : route('home') . '#services' }}" @click="open = false" class="block px-4 py-2.5 text-slate-300 hover:text-cyan-400 hover:bg-cyan-500/10 rounded-xl text-base font-medium transition-all">
-                    <i class="fa-solid fa-layer-group w-6 text-cyan-400"></i> Services
-                </a>
-            @endif
-
-            @if($settings['about_enabled'] ?? true)
-                <a href="{{ route('about') }}" @click="open = false" class="block px-4 py-2.5 text-slate-300 hover:text-cyan-400 hover:bg-cyan-500/10 rounded-xl text-base font-medium transition-all">
-                    <i class="fa-solid fa-user w-6 text-cyan-400"></i> About
-                </a>
-            @endif
-
-            @if($settings['projects_enabled'] ?? false)
-                <a href="{{ $isHome ? '#products' : route('home') . '#products' }}" @click="open = false" class="block px-4 py-2.5 text-slate-300 hover:text-cyan-400 hover:bg-cyan-500/10 rounded-xl text-base font-medium transition-all">
-                    <i class="fa-solid fa-diagram-project w-6 text-cyan-400"></i> Products & Projects
-                </a>
-            @endif
-
-            @if($settings['skills_enabled'] ?? false)
-                <a href="{{ $isHome ? '#skills' : route('home') . '#skills' }}" @click="open = false" class="block px-4 py-2.5 text-slate-300 hover:text-cyan-400 hover:bg-cyan-500/10 rounded-xl text-base font-medium transition-all">
-                    <i class="fa-solid fa-code w-6 text-cyan-400"></i> Skills
-                </a>
-            @endif
-
-            @if($settings['pricing_enabled'] ?? false)
-                <a href="{{ $isHome ? '#pricing' : route('home') . '#pricing' }}" @click="open = false" class="block px-4 py-2.5 text-slate-300 hover:text-cyan-400 hover:bg-cyan-500/10 rounded-xl text-base font-medium transition-all">
-                    <i class="fa-solid fa-tags w-6 text-cyan-400"></i> Pricing
-                </a>
-            @endif
-
-            @if($settings['blog_enabled'] ?? false)
-                <a href="{{ route('blog') }}" @click="open = false" class="block px-4 py-2.5 text-slate-300 hover:text-cyan-400 hover:bg-cyan-500/10 rounded-xl text-base font-medium transition-all">
-                    <i class="fa-solid fa-newspaper w-6 text-cyan-400"></i> Blog
-                </a>
-            @endif
-
-            @if($settings['contact_enabled'] ?? true)
-                <div class="pt-2">
-                    <a href="{{ route('contact') }}" @click="open = false" class="flex items-center justify-center gap-2 px-4 py-3 bg-gradient-to-r from-cyan-500 to-indigo-600 text-white text-base font-semibold rounded-xl shadow-lg shadow-cyan-500/20">
-                        <i class="fa-solid fa-envelope"></i> Contact Us
-                    </a>
-                </div>
-            @endif
-        </div>
-    </div>
+    </nav>
 </header>
