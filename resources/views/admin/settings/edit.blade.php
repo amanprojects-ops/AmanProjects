@@ -106,12 +106,56 @@
 
                             <div>
                                 <label for="site_tagline" class="form-label-custom">Tagline / Slogan</label>
-                                <input type="text" name="site_tagline" id="site_tagline" value="{{ old('site_tagline', $settings['site_tagline']) }}" class="form-control-custom" placeholder="e.g. Innovating Digital Solutions & Web Platforms">
+                                <input type="text" name="site_tagline" id="site_tagline" value="{{ old('site_tagline', $settings['site_tagline']) }}" class="form-control-custom" placeholder="e.g. Custom Software, SaaS & Tech Solutions">
+                            </div>
+
+                            <div>
+                                <label for="about_text" class="form-label-custom">Footer &amp; Brand About Summary</label>
+                                <textarea name="about_text" id="about_text" rows="3" class="form-control-custom" placeholder="Brief description of your brand shown in footer and about schema...">{{ old('about_text', $settings['about_text'] ?? '') }}</textarea>
                             </div>
 
                             <div>
                                 <label for="site_copyright" class="form-label-custom">Footer Copyright Text</label>
                                 <input type="text" name="site_copyright" id="site_copyright" value="{{ old('site_copyright', $settings['site_copyright']) }}" class="form-control-custom" placeholder="e.g. © {{ date('Y') }} AmanProjects. All rights reserved.">
+                            </div>
+
+                            <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px;">
+                                <div>
+                                    <label for="subscriber_count" class="form-label-custom">Subscribers Display</label>
+                                    <input type="text" name="subscriber_count" id="subscriber_count" value="{{ old('subscriber_count', $settings['subscriber_count'] ?? '100K+') }}" class="form-control-custom" placeholder="e.g. 100K+">
+                                </div>
+                                <div>
+                                    <label for="video_count" class="form-label-custom">Videos Display</label>
+                                    <input type="text" name="video_count" id="video_count" value="{{ old('video_count', $settings['video_count'] ?? '500+') }}" class="form-control-custom" placeholder="e.g. 500+">
+                                </div>
+                                <div>
+                                    <label for="views_count" class="form-label-custom">Views Display</label>
+                                    <input type="text" name="views_count" id="views_count" value="{{ old('views_count', $settings['views_count'] ?? '1 Cr+') }}" class="form-control-custom" placeholder="e.g. 1 Cr+">
+                                </div>
+                            </div>
+
+                            <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+                                <div>
+                                    <label for="youtube_channel" class="form-label-custom">YouTube Channel URL</label>
+                                    <input type="url" name="youtube_channel" id="youtube_channel" value="{{ old('youtube_channel', $settings['youtube_channel'] ?? '') }}" class="form-control-custom" placeholder="https://youtube.com/@YourChannel">
+                                </div>
+                                <div>
+                                    <label for="facebook_url" class="form-label-custom">Facebook URL</label>
+                                    <input type="url" name="facebook_url" id="facebook_url" value="{{ old('facebook_url', $settings['facebook_url'] ?? '') }}" class="form-control-custom" placeholder="https://facebook.com/...">
+                                </div>
+                                <div>
+                                    <label for="instagram_url" class="form-label-custom">Instagram URL</label>
+                                    <input type="url" name="instagram_url" id="instagram_url" value="{{ old('instagram_url', $settings['instagram_url'] ?? '') }}" class="form-control-custom" placeholder="https://instagram.com/...">
+                                </div>
+                                <div>
+                                    <label for="twitter_url" class="form-label-custom">Twitter / X URL</label>
+                                    <input type="url" name="twitter_url" id="twitter_url" value="{{ old('twitter_url', $settings['twitter_url'] ?? '') }}" class="form-control-custom" placeholder="https://x.com/...">
+                                </div>
+                            </div>
+
+                            <div>
+                                <label for="maps_embed_url" class="form-label-custom">Google Maps Embed URL</label>
+                                <input type="url" name="maps_embed_url" id="maps_embed_url" value="{{ old('maps_embed_url', $settings['maps_embed_url'] ?? '') }}" class="form-control-custom" placeholder="https://maps.google.com/maps?q=Saharsa,Bihar,India&output=embed">
                             </div>
                         </div>
                     </div>
@@ -680,6 +724,7 @@
                         $modulesList = [
                             'about'         => ['name' => 'About Us Section', 'desc' => 'Founder bio, education, experience, and journey overview.', 'icon' => 'fa-user-tie', 'color' => '#6366f1'],
                             'services'      => ['name' => 'Services Catalog', 'desc' => 'List of digital services, custom software, and features.', 'icon' => 'fa-laptop-code', 'color' => '#06b6d4'],
+                            'videos'        => ['name' => 'Videos & Tutorials', 'desc' => 'Featured YouTube tutorials, demo videos, and media catalog.', 'icon' => 'fa-video', 'color' => '#ff6600'],
                             'projects'      => ['name' => 'Projects & Portfolio', 'desc' => 'Featured applications, live demo links, and screenshot albums.', 'icon' => 'fa-diagram-project', 'color' => '#10b981'],
                             'skills'        => ['name' => 'Technical Skills', 'desc' => 'Skill bars, frameworks, backend & frontend capabilities.', 'icon' => 'fa-code', 'color' => '#8b5cf6'],
                             'stats'         => ['name' => 'Statistics Counters', 'desc' => 'Key metrics, project delivery counts, and satisfaction counters.', 'icon' => 'fa-chart-pie', 'color' => '#f59e0b'],

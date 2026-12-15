@@ -37,7 +37,14 @@
         </div>
 
         <div class="nav-item">
-            <a href="{{ route('admin.frontend-manage') }}" class="{{ request()->routeIs('admin.frontend-manage', 'admin.hero-settings.*', 'admin.services-settings.*', 'admin.stats.*', 'admin.services.*', 'admin.plans.*', 'admin.testimonials.*', 'admin.why-choose-uses.*', 'admin.process-steps.*', 'admin.skills.*', 'admin.albums.*', 'admin.social-links.*') ? 'active' : '' }}">
+            <a href="{{ route('admin.videos.index') }}" class="{{ request()->routeIs('admin.videos.*') ? 'active' : '' }}">
+                <span class="nav-icon"><i class="fa-solid fa-video"></i></span>
+                Videos Library
+            </a>
+        </div>
+
+        <div class="nav-item">
+            <a href="{{ route('admin.frontend-manage') }}" class="{{ request()->routeIs('admin.frontend-manage', 'admin.hero-settings.*', 'admin.services-settings.*', 'admin.stats.*', 'admin.services.*', 'admin.videos.*', 'admin.plans.*', 'admin.testimonials.*', 'admin.why-choose-uses.*', 'admin.process-steps.*', 'admin.skills.*', 'admin.albums.*', 'admin.social-links.*') ? 'active' : '' }}">
                 <span class="nav-icon"><i class="fa-solid fa-laptop-code"></i></span>
                 Manage Frontend
             </a>

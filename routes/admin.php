@@ -14,6 +14,7 @@ use App\Http\Controllers\Admin\StatController;
 use App\Http\Controllers\Admin\ServiceController;
 use App\Http\Controllers\Admin\PlanController;
 use App\Http\Controllers\Admin\TestimonialController;
+use App\Http\Controllers\Admin\VideoController;
 use App\Http\Controllers\Admin\WhyChooseUsController;
 use App\Http\Controllers\Admin\ProcessStepController;
 use App\Http\Controllers\Admin\HeroSettingController;
@@ -36,12 +37,14 @@ Route::resource('categories', CategoryController::class)->except('show');
 Route::resource('social-links', SocialLinkController::class)->except('show');
 Route::resource('stats', StatController::class)->except('show');
 Route::resource('services', ServiceController::class)->except('show');
+Route::resource('videos', VideoController::class)->except('show');
 Route::resource('plans', PlanController::class)->except('show');
 Route::resource('testimonials', TestimonialController::class)->except('show');
 Route::resource('why-choose-uses', WhyChooseUsController::class)->except('show');
 Route::resource('process-steps', ProcessStepController::class)->except('show');
 Route::get('/contacts', [ContactController::class, 'index'])->name('contacts.index');
 Route::get('/contacts/{contact}', [ContactController::class, 'show'])->name('contacts.show');
+Route::post('/contacts/{contact}/mark-replied', [ContactController::class, 'markReplied'])->name('contacts.mark-replied');
 Route::delete('/contacts/{contact}', [ContactController::class, 'destroy'])->name('contacts.destroy');
 
 // Lead Management & Opportunity Acquisition Routes (Rule 2, 12, 14)

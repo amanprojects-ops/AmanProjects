@@ -17,8 +17,20 @@ class ContactController extends Controller
 
     public function show(Contact $contact): View
     {
-        $contact->update(['read' => true]);
+        if (!$contact->read) {
+            $contact->update(['read' => true]);
+        }
         return view('admin.contacts.show', compact('contact'));
+    }
+
+    public function markReplied(Contact $contact): RedirectResponse
+    {
+        $contact->update([
+            'read'       => true,
+            'replied_at' => now(),
+        ]);
+
+        return back()->with('success', 'Message marked as replied.');
     }
 
     public function destroy(Contact $contact): RedirectResponse

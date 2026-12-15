@@ -43,12 +43,32 @@
                 <div style="border-top:1px solid #f1f5f9;padding-top:16px;">
                     <div style="margin-bottom:12px;">
                         <span style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#94a3b8;">Subject</span>
-                        <p style="font-size:14px;color:#1e293b;font-weight:600;margin:4px 0 0;">{{ $contact->subject }}</p>
+                        <p style="font-size:14px;color:#1e293b;font-weight:600;margin:4px 0 0;">{{ $contact->subject ?: '(No subject)' }}</p>
                     </div>
+                    @if(!empty($contact->phone))
+                    <div style="margin-bottom:12px;">
+                        <span style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#94a3b8;">Phone</span>
+                        <p style="font-size:14px;color:#1e293b;font-weight:600;margin:4px 0 0;">
+                            <a href="tel:{{ $contact->phone }}" style="color:#1e293b;text-decoration:none;">{{ $contact->phone }}</a>
+                        </p>
+                    </div>
+                    @endif
+                    @if(!empty($contact->ip_address))
+                    <div style="margin-bottom:12px;">
+                        <span style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#94a3b8;">IP Address</span>
+                        <p style="font-size:13px;font-family:monospace;color:#64748b;margin:4px 0 0;">{{ $contact->ip_address }}</p>
+                    </div>
+                    @endif
                     <div>
                         <span style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#94a3b8;">Received</span>
                         <p style="font-size:14px;color:#475569;margin:4px 0 0;">{{ $contact->created_at->format('F d, Y · H:i') }}</p>
                     </div>
+                    @if($contact->replied_at)
+                    <div style="margin-top:12px;">
+                        <span style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#94a3b8;">Replied At</span>
+                        <p style="font-size:13px;color:#16a34a;font-weight:600;margin:4px 0 0;">{{ $contact->replied_at->format('F d, Y · H:i') }}</p>
+                    </div>
+                    @endif
                 </div>
             </div>
         </div>
@@ -57,6 +77,14 @@
             <a href="mailto:{{ $contact->email }}?subject=Re: {{ $contact->subject }}" class="btn-admin-primary" style="justify-content:center;">
                 <i class="fa-solid fa-reply"></i> Reply via Email
             </a>
+            @if(!$contact->replied_at)
+            <form action="{{ route('admin.contacts.mark-replied', $contact) }}" method="POST">
+                @csrf
+                <button type="submit" class="btn-admin-secondary" style="width:100%;justify-content:center;">
+                    <i class="fa-solid fa-check"></i> Mark as Replied
+                </button>
+            </form>
+            @endif
             <form action="{{ route('admin.contacts.destroy', $contact) }}" method="POST" onsubmit="return confirm('Delete this message?')">
                 @csrf
                 @method('DELETE')

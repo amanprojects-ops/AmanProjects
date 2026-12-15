@@ -89,6 +89,23 @@
         </a>
     </div>
 
+    <!-- Card for Videos Library -->
+    <div class="col-12 col-sm-6 col-md-4 col-xl-3">
+        <a href="{{ route('admin.videos.index') }}" class="frontend-card">
+            <div class="frontend-card-icon" style="background: linear-gradient(135deg, #ff6600 0%, #cc5200 100%);">
+                <i class="fa-solid fa-video"></i>
+            </div>
+            <div class="frontend-card-content">
+                <h3>Videos Library</h3>
+                <p>YouTube tutorials, featured videos &amp; category demos.</p>
+                <div class="frontend-card-badge" style="color:#cc5200;">
+                    <span>{{ $stats['videos'] ?? 0 }} {{ Str::plural('Video', $stats['videos'] ?? 0) }}</span>
+                    <i class="fa-solid fa-arrow-right"></i>
+                </div>
+            </div>
+        </a>
+    </div>
+
     <!-- Card for Services Settings -->
     <div class="col-12 col-sm-6 col-md-4 col-xl-3">
         <a href="{{ route('admin.services-settings.edit') }}" class="frontend-card">

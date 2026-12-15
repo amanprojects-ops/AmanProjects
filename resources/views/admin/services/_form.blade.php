@@ -23,6 +23,13 @@
             </div>
 
             <div>
+                <label for="title_hi" class="form-label-custom">Hindi / Bilingual Title <small style="color:#94a3b8;font-size:11px;">(optional subtitle)</small></label>
+                <input type="text" name="title_hi" id="title_hi" value="{{ old('title_hi', $service->title_hi ?? '') }}"
+                    class="form-control-custom" placeholder="e.g., वेब डेवलपमेंट">
+                @error('title_hi')<p class="form-error">{{ $message }}</p>@enderror
+            </div>
+
+            <div>
                 <label for="slug" class="form-label-custom">URL Slug <span style="color:#ef4444;">*</span> <small style="color:#94a3b8;font-size:11px;">(High-intent SEO URL, e.g. website-developer-in-saharsa)</small></label>
                 <div style="display:flex;align-items:center;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:0 12px;">
                     <span style="color:#64748b;font-size:13px;font-family:monospace;">{{ url('/') }}/</span>
@@ -44,6 +51,12 @@
                 <label for="desc" class="form-label-custom">Short Summary <small style="color:#94a3b8;font-size:11px;">(Used on homepage card & meta preview, ~150-200 chars)</small></label>
                 <textarea name="desc" id="desc" class="form-control-custom" rows="3" placeholder="Pixel-perfect, performant web apps built with Laravel, React, and modern stacks…">{{ old('desc', $service->desc ?? '') }}</textarea>
                 @error('desc')<p class="form-error">{{ $message }}</p>@enderror
+            </div>
+
+            <div>
+                <label for="description_hi" class="form-label-custom">Hindi Short Summary <small style="color:#94a3b8;font-size:11px;">(optional bilingual copy)</small></label>
+                <textarea name="description_hi" id="description_hi" class="form-control-custom" rows="2" placeholder="सरल हिंदी में विवरण...">{{ old('description_hi', $service->description_hi ?? '') }}</textarea>
+                @error('description_hi')<p class="form-error">{{ $message }}</p>@enderror
             </div>
 
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:center;">
@@ -71,6 +84,22 @@
             <h3><i class="fa-solid fa-palette" style="color:#6366f1;"></i> 2. Theme Styling & SVG Icon</h3>
         </div>
         <div class="form-section-body" style="display:grid;gap:16px;">
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+                <div>
+                    <label for="accent_color" class="form-label-custom">Card Accent Hex Color</label>
+                    <input type="color" name="accent_color" id="accent_color" value="{{ old('accent_color', $service->resolved_accent_color ?? '#ff6600') }}"
+                        class="form-control form-control-color" style="width:100%;height:42px;">
+                    @error('accent_color')<p class="form-error">{{ $message }}</p>@enderror
+                </div>
+
+                <div>
+                    <label for="icon" class="form-label-custom">Font Awesome Icon <small style="color:#94a3b8;font-size:11px;">(e.g. code, youtube, cloud)</small></label>
+                    <input type="text" name="icon" id="icon" value="{{ old('icon', $service->icon ?? '') }}"
+                        class="form-control-custom" placeholder="e.g. code, fa-brands fa-youtube, shield-halved">
+                    @error('icon')<p class="form-error">{{ $message }}</p>@enderror
+                </div>
+            </div>
+
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
                 <div>
                     <label for="color" class="form-label-custom">Theme Gradient <small style="color:#94a3b8;font-size:11px;">(Tailwind gradient classes)</small></label>

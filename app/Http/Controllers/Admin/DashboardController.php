@@ -8,6 +8,7 @@ use App\Models\Post;
 use App\Models\Project;
 use App\Models\Stat;
 use App\Models\Service;
+use App\Models\Video;
 use App\Models\Plan;
 use App\Models\Testimonial;
 use App\Models\WhyChooseUs;
@@ -41,6 +42,7 @@ class DashboardController extends Controller
         $stats = [
             'stats' => Stat::count(),
             'services' => Service::count(),
+            'videos' => Video::count(),
             'plans' => Plan::count(),
             'testimonials' => Testimonial::count(),
             'whyChooseUs' => WhyChooseUs::count(),
