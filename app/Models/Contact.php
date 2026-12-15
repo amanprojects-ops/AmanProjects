@@ -12,19 +12,31 @@ class Contact extends Model
     protected $fillable = [
         'name',
         'email',
+        'phone',
         'subject',
         'message',
         'read',
         'replied_at',
+        'ip_address',
     ];
 
     protected $casts = [
-        'read' => 'boolean',
+        'read'       => 'boolean',
         'replied_at' => 'datetime',
     ];
 
     public function scopeUnread($query)
     {
         return $query->where('read', false);
+    }
+
+    public function getIsReadAttribute(): bool
+    {
+        return (bool) $this->read;
+    }
+
+    public function getIsRepliedAttribute(): bool
+    {
+        return $this->replied_at !== null;
     }
 }
