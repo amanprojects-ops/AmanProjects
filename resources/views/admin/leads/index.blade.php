@@ -4,6 +4,96 @@
 
 @push('styles')
 <style>
+    /* ── Leads Page Scoped Reset (MDB5 harmony) ── */
+    .leads-page .btn {
+        text-transform: none !important;
+        letter-spacing: 0 !important;
+        font-weight: 600;
+        box-shadow: none;
+    }
+    .leads-page .btn-accent {
+        background: linear-gradient(135deg, #6366f1, #4f46e5);
+        color: #fff;
+        border: none;
+        box-shadow: 0 3px 10px rgba(79, 70, 229, 0.22);
+    }
+    .leads-page .btn-accent:hover {
+        background: linear-gradient(135deg, #4f46e5, #4338ca);
+        color: #fff;
+    }
+
+    /* ── Compact Balanced KPI Grid (6 Equal Columns) ── */
+    .leads-kpi-grid {
+        display: grid;
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+        gap: 12px;
+        margin-bottom: 18px;
+    }
+    @media (max-width: 1280px) {
+        .leads-kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+    @media (max-width: 640px) {
+        .leads-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    .leads-kpi-card {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 14px 16px;
+        background: #fff;
+        border: 1px solid #e2e8f0;
+        border-radius: 14px;
+        text-decoration: none;
+        color: #0f172a;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+        transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+        min-width: 0;
+    }
+    .leads-kpi-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 6px 16px rgba(15, 23, 42, 0.08);
+        border-color: #cbd5e1;
+        color: #0f172a;
+    }
+    .leads-kpi-card.active {
+        border-color: var(--kpi-color, #6366f1);
+        box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.14);
+        background: #fafbff;
+    }
+    .leads-kpi-icon {
+        width: 40px;
+        height: 40px;
+        border-radius: 11px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 16px;
+        flex-shrink: 0;
+        background: var(--kpi-bg, #eef2ff);
+        color: var(--kpi-color, #4f46e5);
+    }
+    .leads-kpi-meta {
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+    }
+    .leads-kpi-label {
+        font-size: 11px;
+        font-weight: 600;
+        color: #64748b;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .leads-kpi-value {
+        font-size: 22px;
+        font-weight: 800;
+        line-height: 1.2;
+        color: #0f172a;
+    }
+
     /* ── Smart Group Pills ── */
     .lead-group-pills {
         display: flex;
@@ -17,30 +107,30 @@
         padding: 7px 13px;
         border-radius: 999px;
         border: 1px solid #e2e8f0;
-        background: #fff;
+        background: #f8fafc;
         color: #475569;
         font-size: 12.5px;
         font-weight: 600;
         text-decoration: none;
-        transition: all 0.16s ease;
+        transition: all 0.15s ease;
     }
     .lead-group-pill:hover {
-        border-color: #6366f1;
-        color: #4f46e5;
+        border-color: #818cf8;
+        color: #4338ca;
         background: #eef2ff;
     }
     .lead-group-pill.active {
         background: #4f46e5;
         border-color: #4f46e5;
         color: #fff;
-        box-shadow: 0 3px 10px rgba(79, 70, 229, 0.25);
+        box-shadow: 0 3px 10px rgba(79, 70, 229, 0.24);
     }
     .lead-group-pill .pill-num {
         padding: 1px 7px;
         border-radius: 999px;
         font-size: 11px;
         font-weight: 700;
-        background: #f1f5f9;
+        background: #e2e8f0;
         color: #334155;
     }
     .lead-group-pill.active .pill-num {
@@ -48,42 +138,116 @@
         color: #fff;
     }
 
-    /* ── Clickable KPI Cards ── */
-    .kpi-link {
-        text-decoration: none;
-        display: block;
+    /* ── Balanced Smart Filter Grid ── */
+    .leads-filter-row-1 {
+        display: grid;
+        grid-template-columns: 2.2fr 1.1fr 1.1fr 1fr 1fr;
+        gap: 10px;
+        margin-bottom: 10px;
     }
-    .kpi-link .stat-card {
-        transition: transform 0.16s ease, box-shadow 0.16s ease;
+    .leads-filter-row-2 {
+        display: grid;
+        grid-template-columns: 1.8fr 1fr 1.1fr 1.2fr 0.85fr 1.6fr;
+        gap: 10px;
+        align-items: end;
     }
-    .kpi-link:hover .stat-card {
-        transform: translateY(-2px);
-        box-shadow: 0 8px 20px rgba(15, 23, 42, 0.1);
+    @media (max-width: 1199px) {
+        .leads-filter-row-1 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+        .leads-filter-row-2 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+    @media (max-width: 640px) {
+        .leads-filter-row-1,
+        .leads-filter-row-2 { grid-template-columns: 1fr; }
+    }
+    .leads-field {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        min-width: 0;
+    }
+    .leads-field label {
+        font-size: 11px;
+        font-weight: 600;
+        color: #64748b;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        margin: 0;
+    }
+    .leads-input,
+    .leads-select {
+        width: 100%;
+        height: 38px;
+        padding: 0 12px;
+        border: 1px solid #cbd5e1;
+        border-radius: 9px;
+        background-color: #fff;
+        color: #1e293b;
+        font-size: 13px;
+        font-family: 'Inter', sans-serif;
+        outline: none;
+        transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .leads-input:focus,
+    .leads-select:focus {
+        border-color: #6366f1;
+        box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.12);
+    }
+    .leads-search-wrap {
+        position: relative;
+    }
+    .leads-search-wrap i {
+        position: absolute;
+        left: 12px;
+        top: 50%;
+        transform: translateY(-50%);
+        color: #94a3b8;
+        font-size: 13px;
+        pointer-events: none;
+    }
+    .leads-search-wrap .leads-input {
+        padding-left: 34px;
+    }
+    .leads-filter-btns {
+        display: flex;
+        gap: 8px;
+        height: 38px;
+    }
+    .leads-filter-btns .btn {
+        height: 38px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 9px;
+        font-size: 13px;
+        padding: 0 14px;
     }
 
     /* ── Collapsible Lead Cards ── */
     .lead-card {
         background: #fff;
         border: 1px solid #e2e8f0;
+        border-left: 4px solid #6366f1;
         border-radius: 14px;
         margin-bottom: 12px;
         overflow: hidden;
         transition: border-color 0.18s ease, box-shadow 0.18s ease;
         box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
     }
+    .lead-card.accent-hot { border-left-color: #ef4444; }
+    .lead-card.accent-good { border-left-color: #10b981; }
+    .lead-card.accent-warn { border-left-color: #f59e0b; }
     .lead-card:hover {
-        border-color: #cbd5e1;
-        box-shadow: 0 4px 14px rgba(15, 23, 42, 0.07);
+        box-shadow: 0 5px 16px rgba(15, 23, 42, 0.08);
     }
     .lead-card.is-open {
-        border-color: #6366f1;
-        box-shadow: 0 6px 20px rgba(99, 102, 241, 0.12);
+        border-color: #c7d2fe;
+        border-left-color: #4f46e5;
+        box-shadow: 0 8px 24px rgba(79, 70, 229, 0.1);
     }
     .lead-card-header {
         display: flex;
         align-items: center;
-        justify-content: space-between;
-        gap: 12px;
+        gap: 14px;
         padding: 14px 18px;
         cursor: pointer;
         user-select: none;
@@ -94,17 +258,36 @@
         background: #f8fafc;
         border-bottom: 1px solid #e2e8f0;
     }
+    .lead-avatar {
+        width: 42px;
+        height: 42px;
+        border-radius: 11px;
+        background: linear-gradient(135deg, #eef2ff, #e0e7ff);
+        color: #4338ca;
+        font-size: 14px;
+        font-weight: 800;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        border: 1px solid #c7d2fe;
+    }
+    .lead-header-main {
+        flex: 1 1 auto;
+        min-width: 0;
+    }
     .lead-card-title-row {
         display: flex;
         align-items: center;
         flex-wrap: wrap;
         gap: 8px;
-        margin-bottom: 5px;
+        margin-bottom: 6px;
     }
     .lead-card-name {
         font-size: 15px;
         font-weight: 700;
         color: #0f172a;
+        line-height: 1.3;
     }
     .lead-card-chips {
         display: flex;
@@ -120,7 +303,9 @@
         border-radius: 999px;
         font-size: 11.5px;
         font-weight: 600;
+        line-height: 1.35;
         white-space: nowrap;
+        max-width: 100%;
     }
     .lead-chip.ok { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
     .lead-chip.warn { background: #fffbeb; color: #b45309; border: 1px solid #fde68a; }
@@ -148,9 +333,9 @@
         font-size: 13px;
         transition: all 0.15s ease;
     }
-    .lead-quick-btn:hover { background: #f1f5f9; color: #0f172a; }
+    .lead-quick-btn:hover { background: #f1f5f9; color: #0f172a; border-color: #cbd5e1; }
     .lead-quick-btn.wa { background: #ecfdf5; border-color: #86efac; color: #16a34a; }
-    .lead-quick-btn.wa:hover { background: #dcfce7; }
+    .lead-quick-btn.wa:hover { background: #dcfce7; color: #15803d; }
     .lead-chevron {
         width: 34px;
         height: 34px;
@@ -170,20 +355,25 @@
         color: #4f46e5;
     }
 
-    /* Smooth Collapse Body */
+    /* Expanded Body */
     .lead-card-collapse {
         display: none;
-        padding: 16px 18px;
+        padding: 16px 18px 14px;
         background: #fff;
+        animation: leadCardOpen 0.18s ease-out;
     }
     .lead-card.is-open .lead-card-collapse {
         display: block;
     }
+    @keyframes leadCardOpen {
+        from { opacity: 0; transform: translateY(-4px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
     .lead-detail-box {
         background: #f8fafc;
         border: 1px solid #e2e8f0;
-        border-radius: 10px;
-        padding: 12px 14px;
+        border-radius: 11px;
+        padding: 13px 15px;
         height: 100%;
     }
     .lead-detail-title {
@@ -192,16 +382,26 @@
         text-transform: uppercase;
         letter-spacing: 0.05em;
         color: #64748b;
-        margin-bottom: 8px;
+        margin-bottom: 10px;
     }
+    .lead-detail-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 10px;
+        font-size: 12.5px;
+        padding: 4px 0;
+    }
+    .lead-detail-row .k { color: #64748b; flex-shrink: 0; }
+    .lead-detail-row .v { color: #0f172a; font-weight: 600; text-align: right; word-break: break-word; min-width: 0; }
     .lead-copy-btn {
         border: none;
         background: transparent;
         color: #64748b;
         cursor: pointer;
-        padding: 2px 5px;
+        padding: 1px 5px;
         border-radius: 5px;
-        font-size: 11px;
+        font-size: 11.5px;
     }
     .lead-copy-btn:hover { background: #e2e8f0; color: #0f172a; }
     .lead-card-footer {
@@ -212,100 +412,127 @@
         gap: 10px;
         margin-top: 14px;
         padding-top: 12px;
-        border-top: 1px solid #e2e8f0;
+        border-top: 1px solid #f1f5f9;
+    }
+
+    /* Clean Pagination Fix */
+    .leads-pagination nav {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 12px;
+        width: 100%;
+    }
+    .leads-pagination .pagination {
+        margin-bottom: 0;
+    }
+    .leads-pagination .page-link {
+        border-radius: 8px !important;
+        margin: 0 2px;
+        color: #334155;
+        font-size: 13px;
+        font-weight: 600;
+        border-color: #e2e8f0;
+    }
+    .leads-pagination .page-item.active .page-link {
+        background: #4f46e5;
+        border-color: #4f46e5;
+        color: #fff;
     }
 
     @media (max-width: 767px) {
         .lead-card-header {
-            flex-direction: column;
-            align-items: flex-start;
+            flex-wrap: wrap;
         }
         .lead-header-actions {
             width: 100%;
             justify-content: flex-end;
+            padding-top: 6px;
+            border-top: 1px dashed #e2e8f0;
         }
     }
 </style>
 @endpush
 
 @section('content')
-<div class="container-fluid px-0">
+<div class="container-fluid px-0 leads-page">
 
     {{-- Page Header --}}
-    <div class="d-flex align-items-center justify-content-between mb-4 flex-wrap gap-3">
+    <div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-3">
         <div>
             <h1 class="h4 mb-1 text-dark fw-bold">🎯 Business Leads &amp; Digital Opportunities</h1>
             <p class="text-muted small mb-0">Filter, validate, and manage leads synced safely from your Chrome Extension.</p>
         </div>
         <div class="d-flex align-items-center flex-wrap gap-2">
-            <button type="button" id="expandAllLeads" class="btn btn-sm btn-outline-secondary" style="border-radius: 8px; font-weight: 600;">
+            <button type="button" id="expandAllLeads" class="btn btn-sm btn-outline-secondary" style="border-radius: 8px;">
                 <i class="fa-solid fa-angles-down me-1"></i> Expand All
             </button>
-            <button type="button" id="collapseAllLeads" class="btn btn-sm btn-outline-secondary" style="border-radius: 8px; font-weight: 600;">
+            <button type="button" id="collapseAllLeads" class="btn btn-sm btn-outline-secondary" style="border-radius: 8px;">
                 <i class="fa-solid fa-angles-up me-1"></i> Collapse All
             </button>
-            <a href="{{ route('admin.api-tokens.index') }}" class="btn btn-sm btn-outline-primary" style="border-radius: 8px; font-weight: 600;">
+            <a href="{{ route('admin.api-tokens.index') }}" class="btn btn-sm btn-accent" style="border-radius: 8px;">
                 <i class="fa-solid fa-key me-1"></i> API Tokens
             </a>
         </div>
     </div>
 
-    {{-- Clickable KPI Stats Row --}}
-    <div class="row g-3 mb-4">
-        <div class="col-6 col-md-3 col-xl-2">
-            <a href="{{ route('admin.leads.index') }}" class="kpi-link">
-                <div class="stat-card indigo">
-                    <div class="stat-icon"><i class="fa-solid fa-bullseye"></i></div>
-                    <div class="stat-label">Total Leads</div>
-                    <div class="stat-value">{{ number_format($stats['total']) }}</div>
-                </div>
-            </a>
-        </div>
-        <div class="col-6 col-md-3 col-xl-2">
-            <a href="{{ route('admin.leads.index', ['quick_group' => 'in_mobile']) }}" class="kpi-link">
-                <div class="stat-card teal">
-                    <div class="stat-icon"><i class="fa-solid fa-mobile-screen-button"></i></div>
-                    <div class="stat-label">IN Mobile</div>
-                    <div class="stat-value">{{ number_format($stats['in_mobile']) }}</div>
-                </div>
-            </a>
-        </div>
-        <div class="col-6 col-md-3 col-xl-2">
-            <a href="{{ route('admin.leads.index', ['quick_group' => 'no_mobile']) }}" class="kpi-link">
-                <div class="stat-card violet">
-                    <div class="stat-icon"><i class="fa-solid fa-phone-slash"></i></div>
-                    <div class="stat-label">No Mobile</div>
-                    <div class="stat-value">{{ number_format($stats['no_mobile']) }}</div>
-                </div>
-            </a>
-        </div>
-        <div class="col-6 col-md-3 col-xl-2">
-            <a href="{{ route('admin.leads.index', ['quick_group' => 'no_email']) }}" class="kpi-link">
-                <div class="stat-card rose">
-                    <div class="stat-icon"><i class="fa-solid fa-envelope-open-text"></i></div>
-                    <div class="stat-label">No Email</div>
-                    <div class="stat-value">{{ number_format($stats['no_email']) }}</div>
-                </div>
-            </a>
-        </div>
-        <div class="col-6 col-md-3 col-xl-2">
-            <a href="{{ route('admin.leads.index', ['quick_group' => 'no_website']) }}" class="kpi-link">
-                <div class="stat-card rose">
-                    <div class="stat-icon"><i class="fa-solid fa-globe"></i></div>
-                    <div class="stat-label">No Website</div>
-                    <div class="stat-value">{{ number_format($stats['no_website']) }}</div>
-                </div>
-            </a>
-        </div>
-        <div class="col-6 col-md-3 col-xl-2">
-            <a href="{{ route('admin.leads.index', ['quick_group' => 'audited']) }}" class="kpi-link">
-                <div class="stat-card indigo">
-                    <div class="stat-icon"><i class="fa-solid fa-chart-pie"></i></div>
-                    <div class="stat-label">Audited</div>
-                    <div class="stat-value">{{ number_format($stats['analyzed']) }}</div>
-                </div>
-            </a>
-        </div>
+    {{-- Compact Equal-Height KPI Row (6 distinct accents) --}}
+    <div class="leads-kpi-grid">
+        <a href="{{ route('admin.leads.index') }}"
+           class="leads-kpi-card {{ ($quickGroup ?? 'all') === 'all' ? 'active' : '' }}"
+           style="--kpi-color:#4f46e5; --kpi-bg:#eef2ff;">
+            <div class="leads-kpi-icon"><i class="fa-solid fa-bullseye"></i></div>
+            <div class="leads-kpi-meta">
+                <span class="leads-kpi-label">Total Leads</span>
+                <span class="leads-kpi-value">{{ number_format($stats['total']) }}</span>
+            </div>
+        </a>
+        <a href="{{ route('admin.leads.index', ['quick_group' => 'in_mobile']) }}"
+           class="leads-kpi-card {{ ($quickGroup ?? '') === 'in_mobile' ? 'active' : '' }}"
+           style="--kpi-color:#059669; --kpi-bg:#ecfdf5;">
+            <div class="leads-kpi-icon"><i class="fa-solid fa-mobile-screen-button"></i></div>
+            <div class="leads-kpi-meta">
+                <span class="leads-kpi-label">IN Mobile</span>
+                <span class="leads-kpi-value">{{ number_format($stats['in_mobile']) }}</span>
+            </div>
+        </a>
+        <a href="{{ route('admin.leads.index', ['quick_group' => 'no_mobile']) }}"
+           class="leads-kpi-card {{ ($quickGroup ?? '') === 'no_mobile' ? 'active' : '' }}"
+           style="--kpi-color:#7c3aed; --kpi-bg:#f5f3ff;">
+            <div class="leads-kpi-icon"><i class="fa-solid fa-phone-slash"></i></div>
+            <div class="leads-kpi-meta">
+                <span class="leads-kpi-label">No Mobile</span>
+                <span class="leads-kpi-value">{{ number_format($stats['no_mobile']) }}</span>
+            </div>
+        </a>
+        <a href="{{ route('admin.leads.index', ['quick_group' => 'no_email']) }}"
+           class="leads-kpi-card {{ ($quickGroup ?? '') === 'no_email' ? 'active' : '' }}"
+           style="--kpi-color:#d97706; --kpi-bg:#fffbeb;">
+            <div class="leads-kpi-icon"><i class="fa-solid fa-envelope-open-text"></i></div>
+            <div class="leads-kpi-meta">
+                <span class="leads-kpi-label">No Email</span>
+                <span class="leads-kpi-value">{{ number_format($stats['no_email']) }}</span>
+            </div>
+        </a>
+        <a href="{{ route('admin.leads.index', ['quick_group' => 'no_website']) }}"
+           class="leads-kpi-card {{ ($quickGroup ?? '') === 'no_website' ? 'active' : '' }}"
+           style="--kpi-color:#dc2626; --kpi-bg:#fef2f2;">
+            <div class="leads-kpi-icon"><i class="fa-solid fa-globe"></i></div>
+            <div class="leads-kpi-meta">
+                <span class="leads-kpi-label">No Website</span>
+                <span class="leads-kpi-value">{{ number_format($stats['no_website']) }}</span>
+            </div>
+        </a>
+        <a href="{{ route('admin.leads.index', ['quick_group' => 'audited']) }}"
+           class="leads-kpi-card {{ ($quickGroup ?? '') === 'audited' ? 'active' : '' }}"
+           style="--kpi-color:#0284c7; --kpi-bg:#f0f9ff;">
+            <div class="leads-kpi-icon"><i class="fa-solid fa-chart-pie"></i></div>
+            <div class="leads-kpi-meta">
+                <span class="leads-kpi-label">Audited</span>
+                <span class="leads-kpi-value">{{ number_format($stats['analyzed']) }}</span>
+            </div>
+        </a>
     </div>
 
     {{-- Quick Smart Group Pills --}}
@@ -339,128 +566,133 @@
         </div>
     </div>
 
-    {{-- Smart Combinable Filter Bar --}}
+    {{-- Balanced Smart Filter Bar --}}
     <div class="admin-card mb-4">
         <div class="admin-card-body p-3">
-            <form method="GET" action="{{ route('admin.leads.index') }}" class="row g-2 align-items-end">
+            <form method="GET" action="{{ route('admin.leads.index') }}">
                 <input type="hidden" name="quick_group" value="{{ $quickGroup ?? 'all' }}">
 
-                <div class="col-12 col-md-4 col-lg-3">
-                    <label class="form-label small fw-semibold text-muted mb-1">Search</label>
-                    <div class="input-group input-group-sm">
-                        <span class="input-group-text bg-white border-end-0 text-muted"><i class="fa-solid fa-magnifying-glass"></i></span>
-                        <input type="text" name="search" class="form-control border-start-0" placeholder="Name, phone, email, address..." value="{{ request('search') }}">
+                <div class="leads-filter-row-1">
+                    <div class="leads-field">
+                        <label for="f-search">Search</label>
+                        <div class="leads-search-wrap">
+                            <i class="fa-solid fa-magnifying-glass"></i>
+                            <input id="f-search" type="text" name="search" class="leads-input"
+                                   placeholder="Business name, phone, email, address..." value="{{ request('search') }}">
+                        </div>
+                    </div>
+
+                    <div class="leads-field">
+                        <label for="f-status">Status</label>
+                        <select id="f-status" name="status" class="leads-select">
+                            <option value="">All Statuses</option>
+                            @foreach(['new', 'verified', 'analyzed', 'contacted', 'proposal_sent', 'won', 'lost', 'disqualified'] as $st)
+                                <option value="{{ $st }}" {{ request('status') === $st ? 'selected' : '' }}>{{ ucfirst(str_replace('_', ' ', $st)) }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+
+                    <div class="leads-field">
+                        <label for="f-phone">Phone Filter</label>
+                        <select id="f-phone" name="phone_filter" class="leads-select">
+                            <option value="">Any Phone</option>
+                            <option value="in_mobile" {{ request('phone_filter') === 'in_mobile' ? 'selected' : '' }}>Valid IN Mobile</option>
+                            <option value="no_mobile" {{ request('phone_filter') === 'no_mobile' ? 'selected' : '' }}>No IN Mobile</option>
+                            <option value="has_phone" {{ request('phone_filter') === 'has_phone' ? 'selected' : '' }}>Has Any Phone</option>
+                            <option value="no_phone" {{ request('phone_filter') === 'no_phone' ? 'selected' : '' }}>No Phone</option>
+                        </select>
+                    </div>
+
+                    <div class="leads-field">
+                        <label for="f-email">Email</label>
+                        <select id="f-email" name="email_filter" class="leads-select">
+                            <option value="">Any</option>
+                            <option value="has_email" {{ request('email_filter') === 'has_email' ? 'selected' : '' }}>Has Email</option>
+                            <option value="no_email" {{ request('email_filter') === 'no_email' ? 'selected' : '' }}>No Email</option>
+                        </select>
+                    </div>
+
+                    <div class="leads-field">
+                        <label for="f-website">Website</label>
+                        <select id="f-website" name="website_filter" class="leads-select">
+                            <option value="">Any</option>
+                            <option value="has_website" {{ request('website_filter') === 'has_website' ? 'selected' : '' }}>Has Website</option>
+                            <option value="no_website" {{ request('website_filter') === 'no_website' ? 'selected' : '' }}>No Website</option>
+                        </select>
                     </div>
                 </div>
 
-                <div class="col-6 col-md-3 col-lg-2">
-                    <label class="form-label small fw-semibold text-muted mb-1">Status</label>
-                    <select name="status" class="form-select form-select-sm">
-                        <option value="">All Statuses</option>
-                        @foreach(['new', 'verified', 'analyzed', 'contacted', 'proposal_sent', 'won', 'lost', 'disqualified'] as $st)
-                            <option value="{{ $st }}" {{ request('status') === $st ? 'selected' : '' }}>{{ ucfirst(str_replace('_', ' ', $st)) }}</option>
-                        @endforeach
-                    </select>
-                </div>
+                <div class="leads-filter-row-2">
+                    <div class="leads-field">
+                        <label for="f-category">Category</label>
+                        <select id="f-category" name="category" class="leads-select">
+                            <option value="">All Categories</option>
+                            @foreach($categories as $cat)
+                                <option value="{{ $cat }}" {{ request('category') === $cat ? 'selected' : '' }}>{{ Str::limit($cat, 28) }}</option>
+                            @endforeach
+                        </select>
+                    </div>
 
-                <div class="col-6 col-md-3 col-lg-2">
-                    <label class="form-label small fw-semibold text-muted mb-1">Phone Filter</label>
-                    <select name="phone_filter" class="form-select form-select-sm">
-                        <option value="">Any Phone</option>
-                        <option value="in_mobile" {{ request('phone_filter') === 'in_mobile' ? 'selected' : '' }}>Valid IN Mobile</option>
-                        <option value="no_mobile" {{ request('phone_filter') === 'no_mobile' ? 'selected' : '' }}>No IN Mobile</option>
-                        <option value="has_phone" {{ request('phone_filter') === 'has_phone' ? 'selected' : '' }}>Has Any Phone</option>
-                        <option value="no_phone" {{ request('phone_filter') === 'no_phone' ? 'selected' : '' }}>No Phone</option>
-                    </select>
-                </div>
+                    <div class="leads-field">
+                        <label for="f-rating">Min Rating</label>
+                        <select id="f-rating" name="rating_min" class="leads-select">
+                            <option value="">Any</option>
+                            <option value="3" {{ request('rating_min') === '3' ? 'selected' : '' }}>3.0+</option>
+                            <option value="3.5" {{ request('rating_min') === '3.5' ? 'selected' : '' }}>3.5+</option>
+                            <option value="4" {{ request('rating_min') === '4' ? 'selected' : '' }}>4.0+</option>
+                            <option value="4.5" {{ request('rating_min') === '4.5' ? 'selected' : '' }}>4.5+</option>
+                        </select>
+                    </div>
 
-                <div class="col-6 col-md-3 col-lg-2">
-                    <label class="form-label small fw-semibold text-muted mb-1">Email</label>
-                    <select name="email_filter" class="form-select form-select-sm">
-                        <option value="">Any</option>
-                        <option value="has_email" {{ request('email_filter') === 'has_email' ? 'selected' : '' }}>Has Email</option>
-                        <option value="no_email" {{ request('email_filter') === 'no_email' ? 'selected' : '' }}>No Email</option>
-                    </select>
-                </div>
+                    <div class="leads-field">
+                        <label for="f-audit">Audit</label>
+                        <select id="f-audit" name="audit_filter" class="leads-select">
+                            <option value="">Any</option>
+                            <option value="audited" {{ request('audit_filter') === 'audited' ? 'selected' : '' }}>Audited</option>
+                            <option value="not_audited" {{ request('audit_filter') === 'not_audited' ? 'selected' : '' }}>Not Audited</option>
+                            <option value="high_score" {{ request('audit_filter') === 'high_score' ? 'selected' : '' }}>High Score (70+)</option>
+                        </select>
+                    </div>
 
-                <div class="col-6 col-md-3 col-lg-2">
-                    <label class="form-label small fw-semibold text-muted mb-1">Website</label>
-                    <select name="website_filter" class="form-select form-select-sm">
-                        <option value="">Any</option>
-                        <option value="has_website" {{ request('website_filter') === 'has_website' ? 'selected' : '' }}>Has Website</option>
-                        <option value="no_website" {{ request('website_filter') === 'no_website' ? 'selected' : '' }}>No Website</option>
-                    </select>
-                </div>
+                    <div class="leads-field">
+                        <label for="f-sort">Sort By</label>
+                        <select id="f-sort" name="sort" class="leads-select">
+                            <option value="newest" {{ request('sort', 'newest') === 'newest' ? 'selected' : '' }}>Newest First</option>
+                            <option value="oldest" {{ request('sort') === 'oldest' ? 'selected' : '' }}>Oldest First</option>
+                            <option value="rating_desc" {{ request('sort') === 'rating_desc' ? 'selected' : '' }}>Top Rated</option>
+                            <option value="reviews_desc" {{ request('sort') === 'reviews_desc' ? 'selected' : '' }}>Most Reviews</option>
+                            <option value="name_asc" {{ request('sort') === 'name_asc' ? 'selected' : '' }}>Name (A–Z)</option>
+                        </select>
+                    </div>
 
-                <div class="col-6 col-md-3 col-lg-2">
-                    <label class="form-label small fw-semibold text-muted mb-1">Category</label>
-                    <select name="category" class="form-select form-select-sm">
-                        <option value="">All Categories</option>
-                        @foreach($categories as $cat)
-                            <option value="{{ $cat }}" {{ request('category') === $cat ? 'selected' : '' }}>{{ Str::limit($cat, 26) }}</option>
-                        @endforeach
-                    </select>
-                </div>
+                    <div class="leads-field">
+                        <label for="f-per-page">Per Page</label>
+                        <select id="f-per-page" name="per_page" class="leads-select">
+                            @foreach([15, 30, 50] as $pp)
+                                <option value="{{ $pp }}" {{ (int) request('per_page', 15) === $pp ? 'selected' : '' }}>{{ $pp }}</option>
+                            @endforeach
+                        </select>
+                    </div>
 
-                <div class="col-6 col-md-3 col-lg-2">
-                    <label class="form-label small fw-semibold text-muted mb-1">Min Rating</label>
-                    <select name="rating_min" class="form-select form-select-sm">
-                        <option value="">Any</option>
-                        <option value="3" {{ request('rating_min') === '3' ? 'selected' : '' }}>3.0+</option>
-                        <option value="3.5" {{ request('rating_min') === '3.5' ? 'selected' : '' }}>3.5+</option>
-                        <option value="4" {{ request('rating_min') === '4' ? 'selected' : '' }}>4.0+</option>
-                        <option value="4.5" {{ request('rating_min') === '4.5' ? 'selected' : '' }}>4.5+</option>
-                    </select>
-                </div>
-
-                <div class="col-6 col-md-3 col-lg-2">
-                    <label class="form-label small fw-semibold text-muted mb-1">Audit</label>
-                    <select name="audit_filter" class="form-select form-select-sm">
-                        <option value="">Any</option>
-                        <option value="audited" {{ request('audit_filter') === 'audited' ? 'selected' : '' }}>Audited</option>
-                        <option value="not_audited" {{ request('audit_filter') === 'not_audited' ? 'selected' : '' }}>Not Audited</option>
-                        <option value="high_score" {{ request('audit_filter') === 'high_score' ? 'selected' : '' }}>High Score (70+)</option>
-                    </select>
-                </div>
-
-                <div class="col-6 col-md-3 col-lg-2">
-                    <label class="form-label small fw-semibold text-muted mb-1">Sort By</label>
-                    <select name="sort" class="form-select form-select-sm">
-                        <option value="newest" {{ request('sort', 'newest') === 'newest' ? 'selected' : '' }}>Newest First</option>
-                        <option value="oldest" {{ request('sort') === 'oldest' ? 'selected' : '' }}>Oldest First</option>
-                        <option value="rating_desc" {{ request('sort') === 'rating_desc' ? 'selected' : '' }}>Top Rated</option>
-                        <option value="reviews_desc" {{ request('sort') === 'reviews_desc' ? 'selected' : '' }}>Most Reviews</option>
-                        <option value="name_asc" {{ request('sort') === 'name_asc' ? 'selected' : '' }}>Name (A–Z)</option>
-                    </select>
-                </div>
-
-                <div class="col-6 col-md-2 col-lg-1">
-                    <label class="form-label small fw-semibold text-muted mb-1">Per Page</label>
-                    <select name="per_page" class="form-select form-select-sm">
-                        @foreach([15, 30, 50] as $pp)
-                            <option value="{{ $pp }}" {{ (int) request('per_page', 15) === $pp ? 'selected' : '' }}>{{ $pp }}</option>
-                        @endforeach
-                    </select>
-                </div>
-
-                <div class="col-12 col-md-4 col-lg-3 d-flex gap-2">
-                    <button type="submit" class="btn btn-sm btn-primary flex-grow-1" style="background: var(--accent); border-color: var(--accent);">
-                        <i class="fa-solid fa-filter me-1"></i> Apply Filters
-                    </button>
-                    <a href="{{ route('admin.leads.index') }}" class="btn btn-sm btn-outline-secondary">Reset</a>
+                    <div class="leads-filter-btns">
+                        <button type="submit" class="btn btn-accent flex-grow-1">
+                            <i class="fa-solid fa-filter me-1"></i> Apply Filters
+                        </button>
+                        <a href="{{ route('admin.leads.index') }}" class="btn btn-outline-secondary">Reset</a>
+                    </div>
                 </div>
             </form>
         </div>
     </div>
 
     {{-- Leads Header Summary --}}
-    <div class="d-flex align-items-center justify-content-between mb-3 px-1">
+    <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3 px-1">
         <div class="small fw-semibold text-muted">
             Showing <strong class="text-dark">{{ $leads->firstItem() ?? 0 }}–{{ $leads->lastItem() ?? 0 }}</strong>
             of <strong class="text-dark">{{ $leads->total() }}</strong> leads
         </div>
         <div class="small text-muted">
-            Click any card header to expand / collapse full details
+            Click any card header to expand / collapse details
         </div>
     </div>
 
@@ -473,18 +705,23 @@
                 $hasMobile = (bool) $lead->is_indian_mobile;
                 $waUrl = $lead->whatsapp_url;
                 $telHref = $lead->primary_phone ? 'tel:' . preg_replace('/[^\d+]/', '', $lead->primary_phone) : null;
+                $initials = collect(preg_split('/\s+/', trim($lead->business_name)))
+                    ->filter()->take(2)->map(fn($w) => mb_strtoupper(mb_substr($w, 0, 1)))->implode('') ?: 'LD';
+                $accentClass = !$lead->website ? 'accent-hot' : ($hasMobile && $lead->primary_email ? 'accent-good' : (!$lead->primary_email ? 'accent-warn' : ''));
             @endphp
-            <div class="lead-card" data-lead-id="{{ $lead->id }}">
-                {{-- Card Collapsed Header --}}
+            <div class="lead-card {{ $accentClass }}" data-lead-id="{{ $lead->id }}">
+                {{-- Card Header (Always Visible) --}}
                 <div class="lead-card-header" role="button" tabindex="0" aria-expanded="false">
-                    <div class="flex-grow-1 min-w-0">
+                    <div class="lead-avatar">{{ $initials }}</div>
+
+                    <div class="lead-header-main">
                         <div class="lead-card-title-row">
                             <span class="lead-card-name">{{ $lead->business_name }}</span>
                             <span class="status-badge {{ $lead->status === 'new' ? 'draft' : ($lead->status === 'won' ? 'published' : 'active') }}">
                                 {{ ucfirst(str_replace('_', ' ', $lead->status)) }}
                             </span>
                             @if($lead->category)
-                                <span class="lead-chip neutral"><i class="fa-solid fa-tag"></i>{{ $lead->category }}</span>
+                                <span class="lead-chip neutral"><i class="fa-solid fa-tag"></i>{{ Str::limit($lead->category, 26) }}</span>
                             @endif
                         </div>
 
@@ -548,77 +785,73 @@
                 {{-- Card Expanded Body --}}
                 <div class="lead-card-collapse">
                     <div class="row g-3">
-                        {{-- Contact & Location --}}
                         <div class="col-12 col-lg-5">
                             <div class="lead-detail-box">
                                 <div class="lead-detail-title"><i class="fa-solid fa-address-card me-1"></i>Contact &amp; Location</div>
-                                <div class="small d-flex flex-column gap-2">
-                                    <div class="d-flex justify-content-between align-items-center gap-2">
-                                        <span class="text-muted">Phone:</span>
-                                        <span class="fw-semibold text-dark text-end">
-                                            @if($lead->primary_phone)
-                                                {{ $lead->primary_phone }}
-                                                <button type="button" class="lead-copy-btn" data-copy="{{ $lead->primary_phone }}" title="Copy phone">
-                                                    <i class="fa-regular fa-copy"></i>
-                                                </button>
-                                            @else
-                                                <span class="text-muted fst-italic">Not available</span>
-                                            @endif
-                                        </span>
-                                    </div>
-                                    <div class="d-flex justify-content-between align-items-center gap-2">
-                                        <span class="text-muted">Email:</span>
-                                        <span class="fw-semibold text-dark text-end">
-                                            @if($lead->primary_email)
-                                                <a href="mailto:{{ $lead->primary_email }}" class="text-decoration-none">{{ $lead->primary_email }}</a>
-                                                <button type="button" class="lead-copy-btn" data-copy="{{ $lead->primary_email }}" title="Copy email">
-                                                    <i class="fa-regular fa-copy"></i>
-                                                </button>
-                                            @else
-                                                <span class="text-muted fst-italic">Not available</span>
-                                            @endif
-                                        </span>
-                                    </div>
-                                    <div class="d-flex justify-content-between align-items-center gap-2">
-                                        <span class="text-muted">Website:</span>
-                                        <span class="text-end">
-                                            @if($lead->website)
-                                                <a href="{{ $lead->website }}" target="_blank" rel="noopener" class="text-primary fw-semibold text-decoration-none">
-                                                    {{ Str::limit($lead->website, 34) }} <i class="fa-solid fa-arrow-up-right-from-square ms-1 small"></i>
-                                                </a>
-                                            @else
-                                                <span class="badge bg-danger-subtle text-danger">No Website (Pitch Opportunity)</span>
-                                            @endif
-                                        </span>
-                                    </div>
-                                    @if($lead->address)
-                                        <div class="pt-1 border-top">
-                                            <span class="text-muted d-block mb-1">Address:</span>
-                                            <span class="text-dark">{{ $lead->address }}</span>
-                                        </div>
-                                    @endif
-                                    @if($lead->google_place_id)
-                                        <div class="pt-1 border-top d-flex justify-content-between">
-                                            <span class="text-muted">Place ID:</span>
-                                            <span class="font-monospace text-muted">{{ Str::limit($lead->google_place_id, 24) }}</span>
-                                        </div>
-                                    @endif
+                                <div class="lead-detail-row">
+                                    <span class="k">Phone</span>
+                                    <span class="v">
+                                        @if($lead->primary_phone)
+                                            {{ $lead->primary_phone }}
+                                            <button type="button" class="lead-copy-btn" data-copy="{{ $lead->primary_phone }}" title="Copy phone">
+                                                <i class="fa-regular fa-copy"></i>
+                                            </button>
+                                        @else
+                                            <span class="text-muted fw-normal fst-italic">Not available</span>
+                                        @endif
+                                    </span>
                                 </div>
+                                <div class="lead-detail-row">
+                                    <span class="k">Email</span>
+                                    <span class="v">
+                                        @if($lead->primary_email)
+                                            <a href="mailto:{{ $lead->primary_email }}" class="text-decoration-none">{{ $lead->primary_email }}</a>
+                                            <button type="button" class="lead-copy-btn" data-copy="{{ $lead->primary_email }}" title="Copy email">
+                                                <i class="fa-regular fa-copy"></i>
+                                            </button>
+                                        @else
+                                            <span class="text-muted fw-normal fst-italic">Not available</span>
+                                        @endif
+                                    </span>
+                                </div>
+                                <div class="lead-detail-row">
+                                    <span class="k">Website</span>
+                                    <span class="v">
+                                        @if($lead->website)
+                                            <a href="{{ $lead->website }}" target="_blank" rel="noopener" class="text-primary text-decoration-none">
+                                                {{ Str::limit($lead->normalized_domain ?: $lead->website, 30) }} <i class="fa-solid fa-arrow-up-right-from-square ms-1 small"></i>
+                                            </a>
+                                        @else
+                                            <span class="badge bg-danger-subtle text-danger">No Website (Pitch Opportunity)</span>
+                                        @endif
+                                    </span>
+                                </div>
+                                @if($lead->address)
+                                    <div class="lead-detail-row border-top mt-2 pt-2">
+                                        <span class="k">Address</span>
+                                        <span class="v fw-normal">{{ $lead->address }}</span>
+                                    </div>
+                                @endif
+                                @if($lead->google_place_id)
+                                    <div class="lead-detail-row border-top mt-2 pt-2">
+                                        <span class="k">Place ID</span>
+                                        <span class="v fw-normal font-monospace text-muted small">{{ Str::limit($lead->google_place_id, 24) }}</span>
+                                    </div>
+                                @endif
                             </div>
                         </div>
 
-                        {{-- Verified Contacts & Social Profiles --}}
                         <div class="col-12 col-lg-3">
                             <div class="lead-detail-box">
                                 <div class="lead-detail-title"><i class="fa-solid fa-share-nodes me-1"></i>Contacts &amp; Socials</div>
                                 @if($lead->contacts->isNotEmpty())
-                                    <div class="d-flex flex-column gap-1 mb-2">
+                                    <div class="d-flex flex-column gap-2 mb-2">
                                         @foreach($lead->contacts->take(4) as $c)
-                                            <div class="small d-flex align-items-center justify-content-between gap-1">
-                                                <span class="badge bg-light text-dark text-uppercase">{{ $c->type }}</span>
-                                                <span class="text-truncate" style="max-width: 150px;" title="{{ $c->value }}">{{ $c->value }}</span>
+                                            <div class="small d-flex align-items-center gap-2">
+                                                <span class="badge bg-white border text-dark text-uppercase">{{ $c->type }}</span>
+                                                <span class="text-truncate flex-grow-1" title="{{ $c->value }}">{{ $c->value }}</span>
                                                 @if($c->is_offline_valid)
-                                                    <i class="fa-solid fa-circle-check text-success" title="Format OK"></i>
+                                                    <i class="fa-solid fa-circle-check text-success flex-shrink-0" title="Format OK"></i>
                                                 @endif
                                             </div>
                                         @endforeach
@@ -630,7 +863,8 @@
                                 @if($lead->socialProfiles->isNotEmpty())
                                     <div class="d-flex flex-wrap gap-1 pt-2 border-top">
                                         @foreach($lead->socialProfiles as $sp)
-                                            <a href="{{ $sp->profile_url }}" target="_blank" rel="noopener" class="btn btn-sm btn-light border py-0 px-2 text-capitalize" style="font-size: 11px;">
+                                            <a href="{{ $sp->profile_url }}" target="_blank" rel="noopener"
+                                               class="btn btn-sm btn-light border py-0 px-2 text-capitalize" style="font-size: 11px;">
                                                 {{ $sp->platform }} ↗
                                             </a>
                                         @endforeach
@@ -641,7 +875,6 @@
                             </div>
                         </div>
 
-                        {{-- Digital Opportunity Snapshot --}}
                         <div class="col-12 col-lg-4">
                             <div class="lead-detail-box">
                                 <div class="lead-detail-title"><i class="fa-solid fa-gauge-high me-1"></i>Digital Opportunity Snapshot</div>
@@ -676,10 +909,10 @@
                                         {{ Str::limit($analysis->executive_summary ?: 'Audit completed. Open dossier for recommendations.', 150) }}
                                     </p>
                                 @else
-                                    <p class="small text-muted mb-2">This lead has not been audited yet. Run a digital audit to calculate Web, SEO, Mobile &amp; Brand opportunity scores.</p>
+                                    <p class="small text-muted mb-2">Run a digital audit to calculate Web, SEO, Mobile &amp; Brand opportunity scores.</p>
                                     <form action="{{ route('admin.leads.analyze', $lead->id) }}" method="POST">
                                         @csrf
-                                        <button type="submit" class="btn btn-sm btn-outline-primary">
+                                        <button type="submit" class="btn btn-sm btn-outline-primary" style="border-radius: 8px;">
                                             <i class="fa-solid fa-bolt me-1"></i> Run Quick Audit
                                         </button>
                                     </form>
@@ -688,7 +921,6 @@
                         </div>
                     </div>
 
-                    {{-- Card Footer Actions --}}
                     <div class="lead-card-footer">
                         <div class="small text-muted">
                             <i class="fa-regular fa-clock me-1"></i>Captured {{ $lead->created_at->format('M d, Y h:i A') }}
@@ -698,7 +930,7 @@
                             @endif
                         </div>
                         <div class="d-flex align-items-center gap-2 flex-wrap">
-                            <a href="{{ route('admin.leads.show', $lead->id) }}" class="btn btn-sm btn-primary" style="background: var(--accent); border-color: var(--accent); border-radius: 8px;">
+                            <a href="{{ route('admin.leads.show', $lead->id) }}" class="btn btn-sm btn-accent" style="border-radius: 8px;">
                                 <i class="fa-solid fa-eye me-1"></i> Full Dossier &amp; Proposals
                             </a>
                             <form action="{{ route('admin.leads.analyze', $lead->id) }}" method="POST">
@@ -730,8 +962,8 @@
     </div>
 
     @if($leads->hasPages())
-        <div class="mt-3 d-flex justify-content-end">
-            {{ $leads->links() }}
+        <div class="leads-pagination mt-3">
+            {{ $leads->links('pagination::bootstrap-5') }}
         </div>
     @endif
 
@@ -752,7 +984,6 @@
             if (!header) return;
 
             header.addEventListener('click', function (e) {
-                // Allow clicking links/copy/whatsapp inside header without accidentally toggling
                 const inActions = e.target.closest('[data-stop-toggle="1"]');
                 const isToggleBtn = e.target.closest('[data-toggle-btn="1"]');
                 if (inActions && !isToggleBtn) return;
@@ -776,7 +1007,6 @@
             document.querySelectorAll('.lead-card').forEach(function (c) { setCardOpen(c, false); });
         });
 
-        // One-click copy helper for phone/email
         document.querySelectorAll('.lead-copy-btn').forEach(function (btn) {
             btn.addEventListener('click', function (e) {
                 e.stopPropagation();
