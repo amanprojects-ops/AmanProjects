@@ -101,12 +101,53 @@ class LeadController extends Controller
                 }
 
                 if ($existingLead) {
-                    // Update metadata if newer info provided
-                    $existingLead->update([
+                    // Enrich missing fields and update fresh rating/review metadata
+                    $updates = [
                         'rating'       => $item['rating'] ?? $existingLead->rating,
                         'review_count' => $item['review_count'] ?? $existingLead->review_count,
-                        'address'      => $item['address'] ?? $existingLead->address,
-                    ]);
+                        'address'      => $existingLead->address ?: ($item['address'] ?? null),
+                        'category'     => $existingLead->category ?: ($item['category'] ?? null),
+                        'website'      => $existingLead->website ?: ($website ?: null),
+                        'normalized_domain' => $existingLead->normalized_domain ?: ($domain ?: null),
+                        'primary_phone' => $existingLead->primary_phone ?: ($phone ?: null),
+                        'primary_email' => $existingLead->primary_email ?: ($email ?: null),
+                    ];
+                    $existingLead->update($updates);
+
+                    // Also append any newly discovered contacts & social profiles safely
+                    if (!empty($item['contacts']) && is_array($item['contacts'])) {
+                        foreach ($item['contacts'] as $c) {
+                            $cType = $c['type'];
+                            $cVal = trim($c['value']);
+                            $normVal = $cType === 'email' ? strtolower($cVal) : preg_replace('/[^\d+]/', '', $cVal);
+                            $valRes = ($cType === 'email')
+                                ? $this->validator->validateEmail($cVal, false)
+                                : $this->validator->validatePhone($cVal);
+
+                            LeadContact::firstOrCreate([
+                                'lead_id'          => $existingLead->id,
+                                'type'             => $cType,
+                                'normalized_value' => $normVal,
+                            ], [
+                                'value'              => $cVal,
+                                'is_primary'         => !empty($c['is_primary']),
+                                'is_offline_valid'   => $valRes['overall_valid'] ?? false,
+                                'validation_details' => $valRes,
+                            ]);
+                        }
+                    }
+
+                    if (!empty($item['social_profiles']) && is_array($item['social_profiles'])) {
+                        foreach ($item['social_profiles'] as $sp) {
+                            LeadSocialProfile::firstOrCreate([
+                                'lead_id'  => $existingLead->id,
+                                'platform' => $sp['platform'],
+                            ], [
+                                'profile_url' => $sp['profile_url'],
+                            ]);
+                        }
+                    }
+
                     $updated++;
                     $results[] = [
                         'lead_id'       => $existingLead->id,
