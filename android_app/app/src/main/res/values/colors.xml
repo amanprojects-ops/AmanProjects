@@ -2,10 +2,29 @@
 <resources>
     <color name="brand_primary">#4F46E5</color>
     <color name="brand_primary_dark">#312E81</color>
+    <color name="brand_primary_soft">#EEF2FF</color>
     <color name="brand_accent">#06B6D4</color>
+    <color name="brand_accent_soft">#ECFEFF</color>
+
     <color name="surface_bg">#F1F5F9</color>
+    <color name="surface_card">#FFFFFF</color>
     <color name="surface_dark">#0F172A</color>
+    <color name="surface_dark_elevated">#1E293B</color>
+    <color name="divider_color">#E2E8F0</color>
+
     <color name="text_primary">#0F172A</color>
-    <color name="text_secondary">#64748B</color>
+    <color name="text_secondary">#475569</color>
+    <color name="text_muted">#94A3B8</color>
     <color name="white">#FFFFFF</color>
+
+    <color name="status_success">#059669</color>
+    <color name="status_success_soft">#ECFDF5</color>
+    <color name="status_warning">#D97706</color>
+    <color name="status_warning_soft">#FFFBEB</color>
+    <color name="status_danger">#DC2626</color>
+    <color name="status_danger_soft">#FEF2F2</color>
+    <color name="status_info">#2563EB</color>
+    <color name="status_info_soft">#EFF6FF</color>
+    <color name="whatsapp_green">#16A34A</color>
+    <color name="whatsapp_soft">#F0FDF4</color>
 </resources>
