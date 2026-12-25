@@ -61,19 +61,34 @@ object ApiClient {
 
         executor.execute {
             val result = try {
+                // Android HttpURLConnection can reject PATCH or DELETE-with-body on some OS versions.
+                // Laravel natively supports POST + _method / X-HTTP-Method-Override.
+                val useMethodOverride = method == "PATCH" || (method == "DELETE" && body != null)
+                val wireMethod = if (useMethodOverride) "POST" else method
+                val wireBody = if (useMethodOverride) {
+                    (body?.let { JSONObject(it.toString()) } ?: JSONObject()).apply {
+                        put("_method", method)
+                    }
+                } else {
+                    body
+                }
+
                 val conn = (URL(fullUrl).openConnection() as HttpURLConnection).apply {
-                    requestMethod = method
+                    requestMethod = wireMethod
                     connectTimeout = 15000
                     readTimeout = 25000
                     setRequestProperty("Accept", "application/json")
+                    if (useMethodOverride) {
+                        setRequestProperty("X-HTTP-Method-Override", method)
+                    }
                     if (!token.isNullOrBlank()) {
                         setRequestProperty("Authorization", "Bearer $token")
                     }
-                    if (body != null && method != "GET") {
+                    if (wireBody != null && wireMethod != "GET") {
                         doOutput = true
                         setRequestProperty("Content-Type", "application/json; charset=UTF-8")
                         outputStream.use { os ->
-                            os.write(body.toString().toByteArray(Charsets.UTF_8))
+                            os.write(wireBody.toString().toByteArray(Charsets.UTF_8))
                         }
                     }
                 }

@@ -214,7 +214,7 @@ class LeadsFragment : Fragment() {
                 put("lead_ids", JSONArray(selectedIds.toList()))
             }
             val loading = SweetDialog.loading(ctx, "Deleting...")
-            ApiClient.delete(ctx, AppConfig.API_LEADS_BULK_DELETE, body) { res ->
+            ApiClient.post(ctx, AppConfig.API_LEADS_BULK_DELETE, body) { res ->
                 loading.dismiss()
                 if (res.ok) {
                     SweetDialog.success(ctx, "Deleted!", res.message) { loadLeads(reset = true) }
@@ -315,7 +315,8 @@ class LeadsFragment : Fragment() {
             h.expand.visibility = if (isExpanded) View.VISIBLE else View.GONE
             h.headerRow.setOnClickListener {
                 if (expandedIds.contains(lead.id)) expandedIds.remove(lead.id) else expandedIds.add(lead.id)
-                notifyItemChanged(h.adapterPosition)
+                val pos = h.bindingAdapterPosition
+                if (pos != RecyclerView.NO_POSITION) notifyItemChanged(pos)
             }
 
             h.tvPhone.text = "Phone: ${lead.phone.ifBlank { "N/A" }}"
