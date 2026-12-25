@@ -824,6 +824,14 @@
                             @else
                                 <span class="lead-chip neutral">Not Audited</span>
                             @endif
+
+                            @if($lead->relationLoaded('nextCallSchedule') && $lead->nextCallSchedule)
+                                @php $ncs = $lead->nextCallSchedule; @endphp
+                                <span class="lead-chip {{ $ncs->is_overdue ? 'bad' : 'info' }}">
+                                    <i class="fa-solid fa-phone-volume"></i>
+                                    {{ $ncs->is_overdue ? 'Overdue: ' : 'Call: ' }}{{ $ncs->scheduled_at->format('M d, h:i A') }}
+                                </span>
+                            @endif
                         </div>
                     </div>
 
@@ -841,6 +849,12 @@
                         <a href="{{ route('admin.leads.show', $lead->id) }}" class="lead-quick-btn" title="Open Google Maps Profile & Dossier">
                             <i class="fa-solid fa-map-location-dot"></i>
                         </a>
+                        <button type="button" class="lead-quick-btn schedule-call-btn"
+                                data-lead-id="{{ $lead->id }}"
+                                data-lead-name="{{ $lead->business_name }}"
+                                title="Schedule Call Follow-Up">
+                            <i class="fa-regular fa-calendar-plus"></i>
+                        </button>
                         <form action="{{ route('admin.leads.destroy', $lead->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Archive {{ addslashes($lead->business_name) }}?');">
                             @csrf
                             @method('DELETE')
@@ -1048,6 +1062,69 @@
         </div>
     @endif
 
+    {{-- Quick Schedule Call Modal --}}
+    <div id="quickCallModal" style="display:none;position:fixed;inset:0;z-index:2100;background:rgba(15,23,42,0.55);backdrop-filter:blur(4px);align-items:center;justify-content:center;padding:16px;">
+        <div style="width:100%;max-width:480px;background:#fff;border-radius:16px;box-shadow:0 24px 60px rgba(15,23,42,0.25);overflow:hidden;">
+            <div style="display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid #e2e8f0;background:#f8fafc;">
+                <h6 class="mb-0 fw-bold"><i class="fa-solid fa-phone-volume text-primary me-2"></i>Schedule Call — <span id="qcLeadName"></span></h6>
+                <button type="button" class="btn-close" id="closeQuickCallModal"></button>
+            </div>
+            <div style="padding:16px 18px;">
+                <form action="{{ route('admin.call-schedules.store') }}" method="POST">
+                    @csrf
+                    <input type="hidden" name="lead_id" id="qcLeadId" value="">
+                    <div class="row g-2 mb-2">
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold text-muted mb-1">Free Date</label>
+                            <input type="date" name="scheduled_date" class="form-control form-control-sm" value="{{ today()->format('Y-m-d') }}" required>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold text-muted mb-1">Free Time</label>
+                            <input type="time" name="scheduled_time" class="form-control form-control-sm" value="{{ now()->addHour()->format('H:00') }}" required>
+                        </div>
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-4">
+                            <label class="form-label small fw-semibold text-muted mb-1">Remind</label>
+                            <select name="remind_before_minutes" class="form-select form-select-sm">
+                                <option value="5">5 min</option>
+                                <option value="10">10 min</option>
+                                <option value="15" selected>15 min</option>
+                                <option value="30">30 min</option>
+                                <option value="60">1 hour</option>
+                            </select>
+                        </div>
+                        <div class="col-4">
+                            <label class="form-label small fw-semibold text-muted mb-1">Priority</label>
+                            <select name="priority" class="form-select form-select-sm">
+                                <option value="low">Low</option>
+                                <option value="normal" selected>Normal</option>
+                                <option value="high">High</option>
+                                <option value="urgent">Urgent</option>
+                            </select>
+                        </div>
+                        <div class="col-4">
+                            <label class="form-label small fw-semibold text-muted mb-1">Type</label>
+                            <select name="call_type" class="form-select form-select-sm">
+                                <option value="phone" selected>Phone</option>
+                                <option value="whatsapp">WhatsApp</option>
+                                <option value="video">Video</option>
+                                <option value="follow_up">Follow-Up</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold text-muted mb-1">Notes</label>
+                        <textarea name="notes" rows="2" class="form-control form-control-sm" placeholder="e.g., Customer free after 4 PM..."></textarea>
+                    </div>
+                    <button type="submit" class="btn btn-sm btn-accent w-100 py-2" style="border-radius: 9px;">
+                        <i class="fa-solid fa-bell me-1"></i> Save Call Reminder
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
 </div>
 @endsection
 
@@ -1176,6 +1253,25 @@
         });
 
         syncBulkUI();
+
+        // ── Quick Schedule Call Modal ──
+        const qcModal = document.getElementById('quickCallModal');
+        const qcLeadId = document.getElementById('qcLeadId');
+        const qcLeadName = document.getElementById('qcLeadName');
+        document.querySelectorAll('.schedule-call-btn').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                if (!qcModal) return;
+                qcLeadId.value = btn.dataset.leadId || '';
+                qcLeadName.textContent = btn.dataset.leadName || 'Lead';
+                qcModal.style.display = 'flex';
+            });
+        });
+        document.getElementById('closeQuickCallModal')?.addEventListener('click', function () {
+            if (qcModal) qcModal.style.display = 'none';
+        });
+        qcModal?.addEventListener('click', function (e) {
+            if (e.target === qcModal) qcModal.style.display = 'none';
+        });
     })();
 </script>
 @endpush
