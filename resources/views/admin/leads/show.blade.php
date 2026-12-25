@@ -196,7 +196,10 @@
             <i class="fa-solid fa-arrow-left"></i> Back to Leads List
         </a>
         <div class="d-flex align-items-center gap-2">
-            <form action="{{ route('admin.leads.destroy', $lead->id) }}" method="POST" onsubmit="return confirm('Archive this lead?');">
+            <form action="{{ route('admin.leads.destroy', $lead->id) }}" method="POST"
+                  data-confirm="Archive this lead?"
+                  data-confirm-title="Archive Lead?"
+                  data-confirm-type="warning">
                 @csrf
                 @method('DELETE')
                 <input type="hidden" name="delete_mode" value="archive" />
@@ -204,7 +207,10 @@
                     <i class="fa-solid fa-box-archive me-1"></i> Archive
                 </button>
             </form>
-            <form action="{{ route('admin.leads.destroy', $lead->id) }}" method="POST" onsubmit="return confirm('PERMANENTLY delete this lead and all related records? This cannot be undone!');">
+            <form action="{{ route('admin.leads.destroy', $lead->id) }}" method="POST"
+                  data-confirm="PERMANENTLY delete this lead and all related records? This cannot be undone!"
+                  data-confirm-title="Delete Permanently?"
+                  data-confirm-type="danger">
                 @csrf
                 @method('DELETE')
                 <input type="hidden" name="delete_mode" value="permanent" />
@@ -643,7 +649,9 @@
                                                 <i class="fa-solid fa-download"></i>
                                             </a>
                                             <form action="{{ route('admin.leads.audit.file.destroy', [$lead->id, $sf['name']]) }}" method="POST"
-                                                  onsubmit="return confirm('Delete this saved PDF copy?');">
+                                                  data-confirm="Delete this saved PDF copy?"
+                                                  data-confirm-title="Delete PDF?"
+                                                  data-confirm-type="danger">
                                                 @csrf
                                                 @method('DELETE')
                                                 <button type="submit" class="btn btn-sm btn-outline-danger py-1 px-2" style="border-radius: 7px;" title="Delete PDF">
@@ -766,7 +774,10 @@
                                                 onclick="document.getElementById('editSched-{{ $sched->id }}').classList.toggle('d-none')" title="Edit / Reschedule">
                                             <i class="fa-solid fa-pen"></i>
                                         </button>
-                                        <form action="{{ route('admin.call-schedules.destroy', $sched->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Delete this call schedule?');">
+                                        <form action="{{ route('admin.call-schedules.destroy', $sched->id) }}" method="POST" class="d-inline"
+                                              data-confirm="Delete this call schedule?"
+                                              data-confirm-title="Delete Call Reminder?"
+                                              data-confirm-type="danger">
                                             @csrf @method('DELETE')
                                             <button type="submit" class="btn btn-sm btn-outline-danger py-1 px-2" style="border-radius: 7px;" title="Delete">
                                                 <i class="fa-solid fa-trash-can"></i>
