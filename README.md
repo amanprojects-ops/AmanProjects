@@ -32,6 +32,7 @@
 - [Database Schema & Seeders](#-database-schema--seeders)
 - [Installation & Quick Start](#-installation--quick-start)
 - [Production & cPanel Deployment](#-production--cpanel-deployment)
+- [Cron Job, Email & Self-Hosted Web Push Setup](#-cron-job-email--self-hosted-web-push-setup)
 - [Git Workflow & Branching Guidelines](#-git-workflow--branching-guidelines)
 - [Contributing](#-contributing)
 - [License & Authorship](#-license--authorship)
@@ -210,6 +211,10 @@ AmanProjects/
 | `/admin` | `/categories` | `admin.categories.*` | Taxonomy & article classifications |
 | `/admin` | `/skills` | `admin.skills.*` | Tech stack icons & proficiency bars |
 | `/admin` | `/contacts` | `admin.contacts.*` | View, read & delete lead submissions |
+| `/admin` | `/leads` | `admin.leads.*` | Scraped leads, collapsible cards, Google Maps profile, Audit PDFs, bulk delete |
+| `/admin` | `/call-schedules` | `admin.call-schedules.*` | Multi-call daily scheduler, reminders, edit/reschedule & email trigger |
+| `/admin` | `/notifications/push/*` | `admin.push.*` | Self-hosted VAPID Web Push subscribe/unsubscribe/test endpoints |
+| `/admin` | `/api-tokens` | `admin.api-tokens.*` | Manage Sanctum Bearer tokens for Chrome Extension sync |
 | `/admin` | `/testimonials` | `admin.testimonials.*` | Client feedback & review management |
 | `/admin` | `/why-choose-uses` | `admin.why-choose-uses.*` | Value proposition highlights |
 | `/admin` | `/process-steps` | `admin.process-steps.*` | Workflow timeline milestones |
@@ -370,6 +375,116 @@ npm run build
 # Clear and pre-warm application cache
 php artisan cache:clear
 ```
+
+---
+
+## ⏰ Cron Job, Email & Self-Hosted Web Push Setup
+
+This platform includes **built-in Email Reminders** (via Laravel Mail / SMTP) and **Self-Hosted Web Push Notifications** (via W3C VAPID + `minishlink/web-push`) — **no OneSignal, Firebase, or Pusher third-party API required.**
+
+### 1. Required Dependencies & Migrations
+```bash
+# Install PHP dependencies (includes barryvdh/laravel-dompdf & minishlink/web-push)
+composer install --optimize-autoloader
+
+# Run database migrations (creates lead_call_schedules, push_subscriptions, and reminder columns)
+php artisan migrate
+```
+
+### 2. Required PHP Extensions
+- `openssl` (required for VAPID P-256 key generation & Web Push signing)
+- `curl` (required for delivering encrypted push payloads to browser push services)
+- `mbstring`, `pdo_mysql`, `fileinfo`, `gd`
+
+> **Windows / XAMPP Note:** `SelfHostedWebPushService` automatically falls back to `C:/xampp/php/extras/ssl/openssl.cnf` if `OPENSSL_CONF` is not configured in your Windows environment.
+
+### 3. Configure Email Reminders (SMTP — Self-Hosted)
+Configure SMTP either from **Admin Panel → System Manager** (recommended) or inside `.env`:
+```env
+MAIL_MAILER=smtp
+MAIL_HOST=smtp.yourdomain.com
+MAIL_PORT=587
+MAIL_USERNAME=noreply@yourdomain.com
+MAIL_PASSWORD=your_smtp_password
+MAIL_ENCRYPTION=tls
+MAIL_FROM_ADDRESS=noreply@yourdomain.com
+MAIL_FROM_NAME="AmanProjects"
+```
+Verify delivery using **Admin Panel → System Manager → Test Email**, or click the envelope button on any call inside **Admin Panel → Call Reminders**.
+
+### 4. Configure Self-Hosted Web Push (VAPID Keys)
+- **Automatic Mode (Default):** On first use, `SelfHostedWebPushService` auto-generates a valid P-256 VAPID keypair and stores it privately at:
+  ```text
+  storage/app/private/vapid-keys.json
+  ```
+- **Optional `.env` Override:** You can pin fixed VAPID keys in `.env` if you run multiple servers:
+  ```env
+  VAPID_PUBLIC_KEY=your_base64url_public_key
+  VAPID_PRIVATE_KEY=your_base64url_private_key
+  ```
+- **Activate in Browser:**
+  1. Open **Admin Panel → Call Reminders** on **HTTPS** (production) or **`http://localhost`** (local dev).
+  2. Click **Enable Web Push** and allow browser notifications.
+  3. Click **Test Push** to confirm delivery through `public/sw.js`.
+  4. Expired browser subscriptions (`404` / `410`) are automatically cleaned up.
+
+> **Important:** Web Push requires HTTPS in production (`localhost` works in Chrome/Edge/Firefox for local testing).
+
+### 5. Cron Job Installation (`calls:send-reminders`)
+The command `calls:send-reminders` is already registered in `routes/console.php` to run **every minute** (`withoutOverlapping()`). It checks pending calls inside their `remind_before_minutes` window (and overdue calls within 24 hours) and sends each reminder **once** (`email_reminded_at` and `push_reminded_at` prevent duplicates).
+
+#### Option A — Linux / VPS (`crontab -e`)
+```cron
+* * * * * cd /var/www/AmanProjects && php artisan schedule:run >> /dev/null 2>&1
+```
+To log scheduler output for debugging:
+```cron
+* * * * * cd /var/www/AmanProjects && php artisan schedule:run >> /var/www/AmanProjects/storage/logs/cron.log 2>&1
+```
+
+#### Option B — cPanel Hosting (Step-by-Step)
+1. Log in to **cPanel → Cron Jobs**.
+2. Under **Add New Cron Job**, select **Common Settings → Once Per Minute (`* * * * *`)**.
+3. Enter the command using your cPanel username and PHP 8.2+ binary path:
+   ```bash
+   /usr/local/bin/php /home/YOUR_CPANEL_USER/public_html/artisan schedule:run >> /dev/null 2>&1
+   ```
+   *(Replace `/usr/local/bin/php` with your host's PHP 8.2/8.3 CLI path, e.g. `/opt/cpanel/ea-php82/root/usr/bin/php`, if needed.)*
+4. Click **Add New Cron Job**.
+
+#### Option C — Windows / Local XAMPP Development
+- **Live Foreground Watcher (quickest for local testing):**
+  ```powershell
+  cd C:\xampp\htdocs\AmanProjects
+  php artisan schedule:work
+  ```
+- **Windows Task Scheduler (one-time setup):**
+  ```powershell
+  schtasks /create /tn "AmanProjectsScheduler" /sc minute /mo 1 /tr "C:\xampp\php\php.exe C:\xampp\htdocs\AmanProjects\artisan schedule:run"
+  ```
+
+### 6. Verification & Troubleshooting Commands
+```bash
+# Confirm scheduler registration
+php artisan schedule:list
+
+# Preview due reminders without sending emails/pushes
+php artisan calls:send-reminders --dry-run
+
+# Manually trigger one reminder pass
+php artisan calls:send-reminders
+
+# Confirm migrations ran
+php artisan migrate:status
+```
+
+| Issue | Fix |
+| :--- | :--- |
+| `lead_call_schedules` / `push_subscriptions` missing | Run `php artisan migrate`. |
+| Push button says permission denied | Allow notifications in browser site settings (`🔒` icon → Notifications → Allow). |
+| Push does not register on `http://127.0.0.1` or LAN IP | Use `http://localhost` locally or HTTPS on production. |
+| Email reminders not arriving | Verify SMTP in **Admin Panel → System Manager** and check `storage/logs/laravel.log`. |
+| Cron not running on cPanel | Check exact PHP CLI binary path (`which php` or `/opt/cpanel/ea-php82/root/usr/bin/php`) and log to `storage/logs/cron.log`. |
 
 ---
 
