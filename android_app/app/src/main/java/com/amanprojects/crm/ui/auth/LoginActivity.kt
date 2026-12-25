@@ -34,6 +34,32 @@ class LoginActivity : AppCompatActivity() {
         binding.btnServerSettings.setOnClickListener {
             startActivity(Intent(this, SetupActivity::class.java))
         }
+
+        // If a static API token is configured (local.properties / SetupActivity), verify & auto-sign-in
+        val staticToken = AppConfig.getApiToken(this)
+        if (staticToken.isNotBlank() && !intent.getBooleanExtra("skip_auto_token", false)) {
+            loginWithStaticToken(staticToken)
+        }
+    }
+
+    private fun loginWithStaticToken(staticToken: String) {
+        val loading = SweetDialog.loading(this, "Connecting with API token...")
+        ApiClient.get(this, AppConfig.API_AUTH_ME) { res ->
+            loading.dismiss()
+            if (res.ok && res.json != null) {
+                val userObj = res.json.optJSONObject("data")
+                if (userObj != null) {
+                    session.saveSession(staticToken, userObj)
+                    startMain()
+                    return@get
+                }
+            }
+            SweetDialog.warning(
+                this,
+                "Static API Token Rejected",
+                "Configured API token could not authenticate (${res.message}). Please check Server URL / Token or sign in below."
+            )
+        }
     }
 
     override fun onResume() {

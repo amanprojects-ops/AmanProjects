@@ -1,7 +1,19 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
 }
+
+// Optional static overrides in gitignored local.properties:
+//   API_BASE_URL=https://amanprojects.com
+//   API_TOKEN=1|your_sanctum_bearer_token_here
+val localProps = Properties().apply {
+    val f = rootProject.file("local.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
+}
+val staticBaseUrl = (localProps.getProperty("API_BASE_URL") ?: "https://amanprojects.com").trim().trimEnd('/')
+val staticApiToken = (localProps.getProperty("API_TOKEN") ?: "").trim()
 
 android {
     namespace = "com.amanprojects.crm"
@@ -15,8 +27,9 @@ android {
         versionCode = 1
         versionName = "1.0.0"
 
-        // Default server URL (can be changed anytime inside the app Setup screen)
-        buildConfigField("String", "DEFAULT_BASE_URL", "\"https://amanprojects.com\"")
+        // Static API URL & optional Bearer API Token (set in local.properties or here)
+        buildConfigField("String", "DEFAULT_BASE_URL", "\"${staticBaseUrl.replace("\"", "\\\"")}\"")
+        buildConfigField("String", "DEFAULT_API_TOKEN", "\"${staticApiToken.replace("\"", "\\\"")}\"")
     }
 
     buildTypes {

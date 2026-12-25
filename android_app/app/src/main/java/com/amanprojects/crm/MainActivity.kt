@@ -218,15 +218,23 @@ class MainActivity : AppCompatActivity() {
     }
 
     fun logoutNow() {
+        val wasStaticOnly = session.getToken() == AppConfig.getApiToken(this) && AppConfig.hasStaticToken(this)
+        if (wasStaticOnly) {
+            // Do not revoke the shared static API token from the server on logout
+            session.clear()
+            redirectToLogin(skipAutoToken = true)
+            return
+        }
         ApiClient.post(this, AppConfig.API_AUTH_REVOKE) {
             session.clear()
-            redirectToLogin()
+            redirectToLogin(skipAutoToken = true)
         }
     }
 
-    private fun redirectToLogin() {
+    private fun redirectToLogin(skipAutoToken: Boolean = false) {
         val intent = Intent(this, LoginActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+            if (skipAutoToken) putExtra("skip_auto_token", true)
         }
         startActivity(intent)
         finish()

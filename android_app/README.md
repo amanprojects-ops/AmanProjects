@@ -137,3 +137,20 @@ android_app/
             ├── mipmap-anydpi-v26/
             └── xml/network_security_config.xml
 ```
+
+
+## Static API URL & Token Configuration
+
+Aap ek hi jagah se static **Base URL** aur **Sanctum Bearer `api_token`** configure kar sakte hain — recommended tareeka gitignored `android_app/local.properties` hai (taaki real token GitHub par commit na ho):
+
+```properties
+sdk.dir=C:\\Users\\YOUR_USER\\AppData\\Local\\Android\\Sdk
+API_BASE_URL=https://amanprojects.com
+API_TOKEN=1|your_sanctum_bearer_token_here
+```
+
+Build time par `app/build.gradle.kts` in values ko `BuildConfig.DEFAULT_BASE_URL` aur `BuildConfig.DEFAULT_API_TOKEN` mein inject karta hai, jo `AppConfig.kt` se pure app mein use hote hain.
+
+- Agar `API_TOKEN` set hai, to app open hote hi `/api/v1/auth/me` se automatically authenticate ho jata hai.
+- Logout karne par shared static token server se revoke nahi hota (sirf local session clear hoti hai).
+- Aap app ke andar **Configure Server URL** (`SetupActivity`) screen se bhi Base URL aur API Token test/override kar sakte hain.

@@ -22,6 +22,7 @@ class SetupActivity : AppCompatActivity() {
 
         val current = AppConfig.getBaseUrl(this)
         binding.etServerUrl.setText(current)
+        binding.etApiToken.setText(AppConfig.getApiToken(this))
         updatePreview(current)
 
         binding.etServerUrl.addTextChangedListener(object : TextWatcher {
@@ -41,13 +42,14 @@ class SetupActivity : AppCompatActivity() {
 
         binding.btnTestConnection.setOnClickListener {
             val raw = binding.etServerUrl.text?.toString().orEmpty()
+            val token = binding.etApiToken.text?.toString().orEmpty()
             binding.tvPingResult.visibility = View.VISIBLE
             binding.tvPingResult.setTextColor(ContextCompat.getColor(this, R.color.text_secondary))
-            binding.tvPingResult.text = "Testing connection..."
+            binding.tvPingResult.text = "Testing API URL & token..."
             binding.btnTestConnection.isEnabled = false
 
             Thread {
-                val (ok, msg) = AppConfig.pingServer(raw)
+                val (ok, msg) = AppConfig.pingServer(raw, token)
                 runOnUiThread {
                     binding.btnTestConnection.isEnabled = true
                     binding.tvPingResult.setTextColor(
@@ -60,12 +62,15 @@ class SetupActivity : AppCompatActivity() {
 
         binding.btnSaveUrl.setOnClickListener {
             val raw = binding.etServerUrl.text?.toString().orEmpty()
+            val token = binding.etApiToken.text?.toString().orEmpty().trim()
             if (!AppConfig.isValidBaseUrl(raw)) {
                 SweetDialog.error(this, "Invalid URL", "Please enter a valid http:// or https:// base URL.")
                 return@setOnClickListener
             }
             AppConfig.setBaseUrl(this, raw)
-            SweetDialog.success(this, "Saved!", "API Base URL updated to:\n${AppConfig.apiBaseUrl(this)}") {
+            AppConfig.setApiToken(this, token)
+            val tokenMsg = if (token.isNotBlank()) "\nStatic API Token saved." else "\nNo static API token set (email/password login)."
+            SweetDialog.success(this, "Saved!", "API Base URL:\n${AppConfig.apiBaseUrl(this)}$tokenMsg") {
                 finish()
             }
         }

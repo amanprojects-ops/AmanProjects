@@ -2,19 +2,29 @@ package com.amanprojects.crm
 
 import android.content.Context
 import android.net.Uri
+import org.json.JSONObject
+import java.io.BufferedReader
+import java.io.InputStreamReader
 import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * Single centralized configuration for ALL API v1 URLs.
- * Change DEFAULT_BASE_URL in app/build.gradle.kts (or via SetupActivity inside the app)
- * and every native API call across the entire app updates automatically.
+ * Single centralized static configuration for API Base URL, API Token, and all API v1 routes.
+ *
+ * Set static values in `android_app/local.properties` (gitignored, recommended):
+ *   API_BASE_URL=https://amanprojects.com
+ *   API_TOKEN=1|your_sanctum_bearer_token
+ *
+ * Or directly inside `android_app/app/build.gradle.kts`, or override anytime via SetupActivity.
  */
 object AppConfig {
     private const val PREFS_NAME = "aman_crm_prefs"
     private const val KEY_BASE_URL = "base_url"
+    private const val KEY_API_TOKEN = "api_token"
 
+    // Static build-time configuration
     const val DEFAULT_BASE_URL = BuildConfig.DEFAULT_BASE_URL
+    const val DEFAULT_API_TOKEN = BuildConfig.DEFAULT_API_TOKEN
     const val EMULATOR_BASE_URL = "http://172.23.175.19/AmanProjects"
     const val ADMIN_PREFIX = "/admin"
     const val API_PREFIX = "/api/v1"
@@ -70,6 +80,19 @@ object AppConfig {
         prefs.edit().putString(KEY_BASE_URL, normalizeBaseUrl(url)).apply()
     }
 
+    fun getApiToken(context: Context): String {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val saved = prefs.getString(KEY_API_TOKEN, null)?.trim()
+        return if (!saved.isNullOrEmpty()) saved else DEFAULT_API_TOKEN.trim()
+    }
+
+    fun setApiToken(context: Context, token: String) {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putString(KEY_API_TOKEN, token.trim()).apply()
+    }
+
+    fun hasStaticToken(context: Context): Boolean = getApiToken(context).isNotBlank()
+
     fun apiBaseUrl(context: Context): String = "${getBaseUrl(context)}$API_PREFIX"
 
     fun apiUrl(context: Context, endpoint: String): String {
@@ -77,7 +100,10 @@ object AppConfig {
         return "${apiBaseUrl(context)}$path"
     }
 
-    fun pingServer(rawBaseUrl: String): Pair<Boolean, String> {
+    /**
+     * Blocking connectivity + optional API token check. Call from a background thread.
+     */
+    fun pingServer(rawBaseUrl: String, rawToken: String = ""): Pair<Boolean, String> {
         val clean = normalizeBaseUrl(rawBaseUrl)
         if (!isValidBaseUrl(clean)) {
             return false to "Invalid URL format"
@@ -92,10 +118,36 @@ object AppConfig {
             }
             val code = conn.responseCode
             conn.disconnect()
-            if (code in 200..299) {
-                true to "Connected to $clean ($API_PREFIX/ping OK)"
+            if (code !in 200..299) {
+                return false to "Server responded with HTTP $code"
+            }
+
+            val token = rawToken.trim()
+            if (token.isEmpty()) {
+                return true to "Connected to $clean ($API_PREFIX/ping OK)"
+            }
+
+            // Verify static API token against /api/v1/auth/me
+            val meUrl = "$clean$API_PREFIX$API_AUTH_ME"
+            val meConn = (URL(meUrl).openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 7000
+                readTimeout = 7000
+                setRequestProperty("Accept", "application/json")
+                setRequestProperty("Authorization", "Bearer $token")
+            }
+            val meCode = meConn.responseCode
+            val stream = if (meCode in 200..299) meConn.inputStream else meConn.errorStream
+            val raw = stream?.let { BufferedReader(InputStreamReader(it, Charsets.UTF_8)).use { br -> br.readText() } } ?: ""
+            meConn.disconnect()
+
+            if (meCode in 200..299) {
+                val data = try { JSONObject(raw).optJSONObject("data") } catch (_: Exception) { null }
+                val userName = data?.optString("name").orEmpty().ifBlank { "Authenticated" }
+                val roles = data?.optJSONArray("roles")?.optString(0).orEmpty()
+                true to "Connected & Token Valid! ($userName${if (roles.isNotBlank()) " · $roles" else ""})"
             } else {
-                false to "Server responded with HTTP $code"
+                false to "Server OK, but API token rejected (HTTP $meCode)"
             }
         } catch (e: Exception) {
             false to "Cannot reach server: ${e.message ?: "network error"}"

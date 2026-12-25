@@ -1,11 +1,13 @@
 package com.amanprojects.crm.core
 
 import android.content.Context
+import com.amanprojects.crm.AppConfig
 import org.json.JSONArray
 import org.json.JSONObject
 
 class SessionManager(context: Context) {
-    private val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    private val appCtx = context.applicationContext
+    private val prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     companion object {
         private const val PREFS_NAME = "aman_crm_session"
@@ -47,9 +49,15 @@ class SessionManager(context: Context) {
             .apply()
     }
 
-    fun getToken(): String? = prefs.getString(KEY_TOKEN, null)?.takeIf { it.isNotBlank() }
+    fun getToken(): String? {
+        val runtime = prefs.getString(KEY_TOKEN, null)?.takeIf { it.isNotBlank() }
+        if (runtime != null) return runtime
+        return AppConfig.getApiToken(appCtx).takeIf { it.isNotBlank() }
+    }
 
-    fun isLoggedIn(): Boolean = !getToken().isNullOrBlank()
+    fun hasRuntimeToken(): Boolean = !prefs.getString(KEY_TOKEN, null).isNullOrBlank()
+
+    fun isLoggedIn(): Boolean = hasRuntimeToken()
 
     fun getUserId(): Int = prefs.getInt(KEY_USER_ID, 0)
 
