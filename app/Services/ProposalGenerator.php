@@ -27,18 +27,21 @@ class ProposalGenerator
         $discount = floatval($overrides['discount_amount'] ?? 0);
         $tax = floatval($overrides['tax_amount'] ?? 0);
 
+        $defaultTerms = "1. 50% advance deposit upon project commencement.\n2. Milestones delivered with staging reviews.\n3. Source code and deployment handed over upon final sign-off.";
+        $terms = !empty($overrides['terms_and_conditions']) ? trim((string) $overrides['terms_and_conditions']) : $defaultTerms;
+
         // 1. Create Proposal record in DRAFT status (Rule 14)
         $proposal = Proposal::create([
             'lead_id'              => $lead->id,
             'title'                => $title,
             'status'               => 'draft',
             'subtotal'             => 0,
-            'discount_amount'      => $discount,
-            'tax_amount'           => $tax,
+            'discount_amount'      => max(0, $discount),
+            'tax_amount'           => max(0, $tax),
             'total_amount'         => 0,
             'currency'             => $currency,
             'valid_until'          => now()->addDays(30),
-            'terms_and_conditions' => "1. 50% advance deposit upon project commencement.\n2. Milestones delivered with staging reviews.\n3. Source code and deployment handed over upon final sign-off.",
+            'terms_and_conditions' => $terms,
             'approved_at'          => null, // Strict null: Requires human approval
             'approved_by_user_id'  => null,
         ]);
@@ -54,8 +57,7 @@ class ProposalGenerator
             foreach ($recommended as $rec) {
                 $service = Service::find($rec['service_id'] ?? null);
                 $plan = !empty($rec['plan_id']) ? Plan::find($rec['plan_id']) : null;
-                $price = $plan ? floatval(preg_replace('/[^\d.]/', '', $plan->price)) : 15000;
-                if ($price <= 0) $price = 15000;
+                $price = $this->parsePrice($plan?->price, 15000);
 
                 $item = ProposalItem::create([
                     'proposal_id'      => $proposal->id,
@@ -74,8 +76,7 @@ class ProposalGenerator
             // Default to core Web Development service from DB
             $defaultService = Service::first();
             $defaultPlan = Plan::first();
-            $price = $defaultPlan ? floatval(preg_replace('/[^\d.]/', '', $defaultPlan->price)) : 15000;
-            if ($price <= 0) $price = 15000;
+            $price = $this->parsePrice($defaultPlan?->price, 15000);
 
             $item = ProposalItem::create([
                 'proposal_id'      => $proposal->id,
@@ -113,7 +114,9 @@ class ProposalGenerator
         $service = $serviceId ? Service::findOrFail($serviceId) : null;
         $plan = $planId ? Plan::find($planId) : null;
 
-        $unitPrice = floatval($data['unit_price'] ?? ($plan ? preg_replace('/[^\d.]/', '', $plan->price) : 10000));
+        $unitPrice = array_key_exists('unit_price', $data) && $data['unit_price'] !== null && $data['unit_price'] !== ''
+            ? max(0, $this->parsePrice($data['unit_price'], 0))
+            : $this->parsePrice($plan?->price, 10000);
         $qty = max(1, intval($data['quantity'] ?? 1));
 
         $item = ProposalItem::create([
@@ -131,6 +134,26 @@ class ProposalGenerator
     }
 
     /**
+     * Safely parse numeric prices from strings like "₹15,000", "Rs. 15,000.50", or "Custom".
+     */
+    protected function parsePrice(mixed $raw, float $fallback): float
+    {
+        if (is_int($raw) || is_float($raw)) {
+            return (float) $raw > 0 ? (float) $raw : $fallback;
+        }
+        if (is_string($raw)) {
+            $cleaned = str_replace(',', '', trim($raw));
+            if (preg_match('/\d+(?:\.\d+)?/', $cleaned, $m)) {
+                $val = (float) $m[0];
+                if ($val > 0) {
+                    return $val;
+                }
+            }
+        }
+        return $fallback;
+    }
+
+    /**
      * Human-in-the-loop approval gatekeeper (Rule 14).
      */
     public function approveProposal(Proposal $proposal, User $adminUser): Proposal
@@ -145,8 +168,10 @@ class ProposalGenerator
             'approved_at'         => now(),
         ]);
 
-        // Also update the lead status to reflect proposal readiness
-        $proposal->lead?->update(['status' => 'analyzed']);
+        // Advance lead status only if it hasn't progressed beyond analyzed yet
+        if ($proposal->lead && in_array($proposal->lead->status, ['new', 'verified'], true)) {
+            $proposal->lead->update(['status' => 'analyzed']);
+        }
 
         return $proposal;
     }
