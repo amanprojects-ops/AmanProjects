@@ -488,6 +488,32 @@ php artisan migrate:status
 
 ---
 
+## 📱 Team RBAC & Android App (Installable PWA)
+
+### 1. Seed Default Roles & Permissions
+```bash
+php artisan migrate
+php artisan db:seed --class=RolePermissionSeeder
+```
+Default roles created:
+- **`super-admin`** — Full unrestricted access
+- **`admin`** — Full team, leads, content & settings access
+- **`sales-manager`** — All leads, assign staff, audits, proposals & call schedules
+- **`staff`** — Only **assigned leads**, audits, draft proposals & **own call reminders**
+
+Manage team members at **`/admin/users`** and customize permission checkboxes at **`/admin/roles`**.
+
+### 2. Install as Android App (Zero Play Store Delay)
+The entire Admin Panel works as a **standalone responsive Android & Tablet app (PWA)** with offline icon/manifest caching, **Mobile Bottom Navigation**, **SweetAlert2** confirmations, and **Self-Hosted Web Push** alerts:
+1. Open `https://yourdomain.com/admin` in **Chrome on Android**.
+2. Tap **Install Android App** in the sidebar (or Chrome menu `⋮` → **Add to Home screen / Install app**).
+3. Launch **Aman CRM** directly from your Android home screen in fullscreen app mode!
+
+### 3. Optional Native `.apk` / `.aab` Packaging
+Because `public/admin-manifest.json`, `public/sw.js`, `public/icons/admin-192.png`, and `public/icons/admin-512.png` are already configured, you can generate a signed Play Store `.aab`/`.apk` anytime via **PWABuilder** (https://www.pwabuilder.com) or **Bubblewrap / Trusted Web Activity (TWA)** pointing to your HTTPS domain.
+
+---
+
 ## 🌿 Git Workflow & Branching Guidelines
 
 To maintain clean repository hygiene, avoid monolithic bulk commits. Adopt this standard branching model:
