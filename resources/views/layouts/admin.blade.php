@@ -973,8 +973,17 @@
                         });
                         stack.appendChild(box);
 
-                        // Also trigger native browser desktop notification if already permitted
-                        if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+                        // Trigger native Kotlin Android notification when running inside Android app
+                        if (window.AndroidCRM && typeof window.AndroidCRM.showNotification === 'function') {
+                            try {
+                                window.AndroidCRM.showNotification(
+                                    (r.is_overdue ? 'Overdue Call: ' : 'Call Reminder: ') + r.business_name,
+                                    r.scheduled_at + (r.phone ? ' · ' + r.phone : '') + (r.notes ? ' — ' + r.notes : ''),
+                                    r.lead_url
+                                );
+                            } catch (_) {}
+                        } else if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+                            // Also trigger native browser desktop notification if already permitted
                             try {
                                 const n = new Notification((r.is_overdue ? '⏰ Overdue Call: ' : '📞 Call Reminder: ') + r.business_name, {
                                     body: r.scheduled_at + (r.phone ? ' · ' + r.phone : '') + (r.notes ? ' — ' + r.notes : ''),
