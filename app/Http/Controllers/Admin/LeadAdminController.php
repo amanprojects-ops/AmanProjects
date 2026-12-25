@@ -14,6 +14,7 @@ use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
@@ -82,8 +83,12 @@ class LeadAdminController extends Controller
      */
     public function index(Request $request): View
     {
-        $query = Lead::with(['latestAnalysis', 'proposals', 'contacts', 'socialProfiles'])
-            ->active();
+        $hasCallSchedulesTable = Schema::hasTable('lead_call_schedules');
+        $withRelations = ['latestAnalysis', 'proposals', 'contacts', 'socialProfiles'];
+        if ($hasCallSchedulesTable) {
+            $withRelations[] = 'nextCallSchedule';
+        }
+        $query = Lead::with($withRelations)->active();
 
         // Quick smart group pills
         $quickGroup = $request->get('quick_group', 'all');
@@ -389,21 +394,26 @@ class LeadAdminController extends Controller
      */
     public function show(int $id): View
     {
-        $lead = Lead::with([
+        $hasCallSchedulesTable = Schema::hasTable('lead_call_schedules');
+        $withShow = [
             'contacts',
             'socialProfiles',
             'opportunityAnalyses',
             'proposals.items.service',
             'proposals.items.plan',
             'integrationLogs',
-        ])->findOrFail($id);
+        ];
+        if ($hasCallSchedulesTable) {
+            $withShow[] = 'callSchedules';
+        }
+        $lead = Lead::with($withShow)->findOrFail($id);
 
         $services = Service::active()->get();
         $plans = Plan::all();
         $googleMaps = $this->buildGoogleMapsProfileData($lead);
         $savedAudits = $this->listSavedAudits($lead->id);
 
-        return view('admin.leads.show', compact('lead', 'services', 'plans', 'googleMaps', 'savedAudits'));
+        return view('admin.leads.show', compact('lead', 'services', 'plans', 'googleMaps', 'savedAudits', 'hasCallSchedulesTable'));
     }
 
     /**
