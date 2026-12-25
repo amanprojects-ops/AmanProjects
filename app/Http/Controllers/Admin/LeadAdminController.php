@@ -7,12 +7,17 @@ use App\Models\Lead;
 use App\Models\Plan;
 use App\Models\Proposal;
 use App\Models\Service;
+use App\Models\Setting;
 use App\Services\OpportunityAnalysisEngine;
 use App\Services\ProposalGenerator;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\Response;
 
 class LeadAdminController extends Controller
 {
@@ -396,8 +401,9 @@ class LeadAdminController extends Controller
         $services = Service::active()->get();
         $plans = Plan::all();
         $googleMaps = $this->buildGoogleMapsProfileData($lead);
+        $savedAudits = $this->listSavedAudits($lead->id);
 
-        return view('admin.leads.show', compact('lead', 'services', 'plans', 'googleMaps'));
+        return view('admin.leads.show', compact('lead', 'services', 'plans', 'googleMaps', 'savedAudits'));
     }
 
     /**
@@ -414,6 +420,167 @@ class LeadAdminController extends Controller
 
         return redirect()->route('admin.leads.show', $id)
             ->with('success', "Opportunity Audit completed! Score: {$analysis->overall_score}/100");
+    }
+
+    /**
+     * Build safe branding metadata for generated audit PDFs
+     */
+    private function buildAuditBrandInfo(): array
+    {
+        try {
+            return [
+                'name'    => Setting::get('site_name', 'AmanProjects'),
+                'email'   => Setting::get('local_business_email', 'contact@amanprojects.com'),
+                'phone'   => Setting::get('whatsapp_number', ''),
+                'website' => url('/'),
+            ];
+        } catch (\Throwable $e) {
+            return [
+                'name'    => 'AmanProjects',
+                'email'   => 'contact@amanprojects.com',
+                'phone'   => '',
+                'website' => url('/'),
+            ];
+        }
+    }
+
+    /**
+     * List saved audit PDF files for a lead from private storage
+     */
+    private function listSavedAudits(int $leadId): array
+    {
+        $dir = "audits/{$leadId}";
+        $disk = Storage::disk('local');
+        if (!$disk->exists($dir)) {
+            return [];
+        }
+
+        $files = [];
+        foreach ($disk->files($dir) as $path) {
+            $name = basename($path);
+            if (!preg_match('/^[a-zA-Z0-9._-]+\.pdf$/', $name)) {
+                continue;
+            }
+            $files[] = [
+                'name'       => $name,
+                'size_kb'    => round($disk->size($path) / 1024, 1),
+                'updated_at' => $disk->lastModified($path),
+            ];
+        }
+
+        usort($files, fn ($a, $b) => $b['updated_at'] <=> $a['updated_at']);
+        return $files;
+    }
+
+    /**
+     * Validate audit PDF filename to prevent path traversal
+     */
+    private function sanitizeAuditFilename(string $filename): string
+    {
+        $clean = basename($filename);
+        if (!preg_match('/^[a-zA-Z0-9._-]+\.pdf$/', $clean)) {
+            abort(404);
+        }
+        return $clean;
+    }
+
+    /**
+     * Build A4 DomPDF instance for a lead's digital audit report
+     */
+    private function buildAuditPdf(Lead $lead, $analysis)
+    {
+        $brand = $this->buildAuditBrandInfo();
+        $generatedAt = now();
+
+        return Pdf::loadView('admin.leads.audit-pdf', compact('lead', 'analysis', 'brand', 'generatedAt'))
+            ->setPaper('a4', 'portrait')
+            ->setOption('isRemoteEnabled', false);
+    }
+
+    /**
+     * Generate & preview/download the latest Digital Audit PDF
+     */
+    public function auditPdf(Request $request, int $id): Response
+    {
+        $lead = Lead::with(['latestAnalysis'])->findOrFail($id);
+        $analysis = $lead->latestAnalysis ?: $this->analysisEngine->analyze($lead);
+        if ($lead->status === 'new') {
+            $lead->update(['status' => 'analyzed']);
+        }
+
+        $slug = Str::slug($lead->business_name) ?: "lead-{$lead->id}";
+        $filename = "digital-audit-{$slug}-{$lead->id}.pdf";
+        $pdf = $this->buildAuditPdf($lead, $analysis);
+
+        if ($request->boolean('download')) {
+            return $pdf->download($filename);
+        }
+
+        return $pdf->stream($filename);
+    }
+
+    /**
+     * Generate and save a timestamped Digital Audit PDF copy to private storage
+     */
+    public function saveAuditPdf(int $id): RedirectResponse
+    {
+        $lead = Lead::with(['latestAnalysis'])->findOrFail($id);
+        $analysis = $lead->latestAnalysis ?: $this->analysisEngine->analyze($lead);
+        if ($lead->status === 'new') {
+            $lead->update(['status' => 'analyzed']);
+        }
+
+        $slug = Str::limit(Str::slug($lead->business_name) ?: "lead-{$lead->id}", 40, '');
+        $filename = "audit-{$slug}-score{$analysis->overall_score}-" . now()->format('Ymd-His') . '.pdf';
+        $relativePath = "audits/{$lead->id}/{$filename}";
+
+        $pdf = $this->buildAuditPdf($lead, $analysis);
+        Storage::disk('local')->put($relativePath, $pdf->output());
+
+        return redirect()->route('admin.leads.show', $id)
+            ->with('success', "Digital Audit PDF saved as \"{$filename}\".");
+    }
+
+    /**
+     * Securely stream or download a saved Digital Audit PDF
+     */
+    public function downloadSavedAudit(Request $request, int $id, string $filename): Response
+    {
+        $lead = Lead::findOrFail($id);
+        $cleanName = $this->sanitizeAuditFilename($filename);
+        $relativePath = "audits/{$lead->id}/{$cleanName}";
+
+        $disk = Storage::disk('local');
+        if (!$disk->exists($relativePath)) {
+            abort(404, 'Saved audit report not found.');
+        }
+
+        if ($request->boolean('download')) {
+            return $disk->download($relativePath, $cleanName, ['Content-Type' => 'application/pdf']);
+        }
+
+        return response()->file($disk->path($relativePath), [
+            'Content-Type'        => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="' . $cleanName . '"',
+        ]);
+    }
+
+    /**
+     * Delete a saved Digital Audit PDF copy
+     */
+    public function deleteSavedAudit(int $id, string $filename): RedirectResponse
+    {
+        $lead = Lead::findOrFail($id);
+        $cleanName = $this->sanitizeAuditFilename($filename);
+        $relativePath = "audits/{$lead->id}/{$cleanName}";
+
+        $disk = Storage::disk('local');
+        if ($disk->exists($relativePath)) {
+            $disk->delete($relativePath);
+        }
+
+        return redirect()->route('admin.leads.show', $id)
+            ->with('success', "Saved audit PDF \"{$cleanName}\" removed.");
     }
 
     /**
