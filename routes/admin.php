@@ -52,6 +52,10 @@ Route::get('/leads', [LeadAdminController::class, 'index'])->name('leads.index')
 Route::delete('/leads/bulk-delete', [LeadAdminController::class, 'bulkDestroy'])->name('leads.bulk-destroy');
 Route::get('/leads/{id}', [LeadAdminController::class, 'show'])->name('leads.show');
 Route::post('/leads/{id}/analyze', [LeadAdminController::class, 'analyze'])->name('leads.analyze');
+Route::get('/leads/{id}/audit/pdf', [LeadAdminController::class, 'auditPdf'])->name('leads.audit.pdf');
+Route::post('/leads/{id}/audit/pdf/save', [LeadAdminController::class, 'saveAuditPdf'])->name('leads.audit.save');
+Route::get('/leads/{id}/audit/files/{filename}', [LeadAdminController::class, 'downloadSavedAudit'])->name('leads.audit.file.download');
+Route::delete('/leads/{id}/audit/files/{filename}', [LeadAdminController::class, 'deleteSavedAudit'])->name('leads.audit.file.destroy');
 Route::post('/leads/{id}/proposals', [LeadAdminController::class, 'storeProposal'])->name('leads.proposals.store');
 Route::post('/leads/{id}/proposals/{proposal}/approve', [LeadAdminController::class, 'approveProposal'])->name('leads.proposals.approve');
 Route::delete('/leads/{id}', [LeadAdminController::class, 'destroy'])->name('leads.destroy');
