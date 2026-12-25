@@ -659,6 +659,167 @@
                 </div>
             </div>
 
+            {{-- Call Follow-Ups & Reminders --}}
+            <div class="admin-card mb-4">
+                <div class="admin-card-header flex-wrap gap-2">
+                    <h3><i class="fa-solid fa-phone-volume me-2 text-success"></i>Call Follow-Ups &amp; Reminders</h3>
+                    <div class="d-flex align-items-center gap-2">
+                        <a href="{{ route('admin.call-schedules.index') }}" class="btn btn-sm btn-outline-secondary" style="border-radius: 8px;">
+                            All Reminders
+                        </a>
+                    </div>
+                </div>
+                <div class="admin-card-body p-4">
+                    @if(empty($hasCallSchedulesTable))
+                        <div class="alert alert-warning small mb-0">
+                            Run <code>php artisan migrate</code> to enable customer call schedules &amp; reminders.
+                        </div>
+                    @else
+                        {{-- Quick Schedule Call Form --}}
+                        <form action="{{ route('admin.call-schedules.store') }}" method="POST" class="p-3 rounded-3 border bg-light mb-3">
+                            @csrf
+                            <input type="hidden" name="lead_id" value="{{ $lead->id }}">
+                            <div class="small fw-bold text-dark text-uppercase mb-2">
+                                <i class="fa-solid fa-calendar-plus text-primary me-1"></i>Schedule Customer Free Time
+                            </div>
+                            <div class="row g-2 mb-2">
+                                <div class="col-6 col-md-3">
+                                    <label class="form-label small text-muted mb-1">Date</label>
+                                    <input type="date" name="scheduled_date" class="form-control form-control-sm" value="{{ today()->format('Y-m-d') }}" required>
+                                </div>
+                                <div class="col-6 col-md-3">
+                                    <label class="form-label small text-muted mb-1">Time</label>
+                                    <input type="time" name="scheduled_time" class="form-control form-control-sm" value="{{ now()->addHour()->format('H:00') }}" required>
+                                </div>
+                                <div class="col-4 col-md-2">
+                                    <label class="form-label small text-muted mb-1">Remind</label>
+                                    <select name="remind_before_minutes" class="form-select form-select-sm">
+                                        <option value="5">5m</option>
+                                        <option value="10">10m</option>
+                                        <option value="15" selected>15m</option>
+                                        <option value="30">30m</option>
+                                        <option value="60">1h</option>
+                                    </select>
+                                </div>
+                                <div class="col-4 col-md-2">
+                                    <label class="form-label small text-muted mb-1">Priority</label>
+                                    <select name="priority" class="form-select form-select-sm">
+                                        <option value="low">Low</option>
+                                        <option value="normal" selected>Normal</option>
+                                        <option value="high">High</option>
+                                        <option value="urgent">Urgent</option>
+                                    </select>
+                                </div>
+                                <div class="col-4 col-md-2">
+                                    <label class="form-label small text-muted mb-1">Type</label>
+                                    <select name="call_type" class="form-select form-select-sm">
+                                        <option value="phone" selected>Phone</option>
+                                        <option value="whatsapp">WhatsApp</option>
+                                        <option value="video">Video</option>
+                                        <option value="follow_up">Follow-Up</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="d-flex gap-2 flex-wrap">
+                                <input type="text" name="notes" class="form-control form-control-sm flex-grow-1" placeholder="Customer note (e.g., Free after 4 PM, send website pricing)...">
+                                <button type="submit" class="btn btn-sm btn-success px-3" style="border-radius: 8px;">
+                                    <i class="fa-solid fa-bell me-1"></i> Save Reminder
+                                </button>
+                            </div>
+                        </form>
+
+                        {{-- Existing Call Schedules for this Lead --}}
+                        @forelse($lead->callSchedules as $sched)
+                            <div class="border rounded-3 p-3 mb-2 {{ $sched->is_overdue ? 'border-danger bg-danger-subtle bg-opacity-10' : ($sched->status === 'completed' ? 'bg-light opacity-75' : 'bg-white') }}">
+                                <div class="d-flex align-items-start justify-content-between flex-wrap gap-2">
+                                    <div>
+                                        <div class="d-flex align-items-center flex-wrap gap-2 mb-1">
+                                            <strong class="text-dark">
+                                                <i class="fa-regular fa-clock me-1 text-primary"></i>{{ $sched->scheduled_at->format('M d, Y h:i A') }}
+                                            </strong>
+                                            @if($sched->status === 'pending' && $sched->is_overdue)
+                                                <span class="badge bg-danger">Overdue</span>
+                                            @else
+                                                <span class="badge {{ $sched->status === 'completed' ? 'bg-success' : ($sched->status === 'missed' ? 'bg-danger' : 'bg-primary') }} text-capitalize">{{ $sched->status }}</span>
+                                            @endif
+                                            <span class="badge bg-light border text-dark text-capitalize">{{ $sched->priority }}</span>
+                                            <span class="badge bg-light border text-secondary text-capitalize">{{ str_replace('_', ' ', $sched->call_type) }}</span>
+                                        </div>
+                                        @if($sched->notes)
+                                            <div class="small text-muted">{{ $sched->notes }}</div>
+                                        @endif
+                                        @if($sched->outcome)
+                                            <div class="small text-success mt-1"><strong>Outcome:</strong> {{ $sched->outcome }}</div>
+                                        @endif
+                                    </div>
+                                    <div class="d-flex align-items-center gap-1">
+                                        @if($sched->status !== 'completed')
+                                            <form action="{{ route('admin.call-schedules.status', $sched->id) }}" method="POST" class="d-inline">
+                                                @csrf @method('PATCH')
+                                                <input type="hidden" name="status" value="completed">
+                                                <button type="submit" class="btn btn-sm btn-outline-success py-1 px-2" style="border-radius: 7px;" title="Mark Done">
+                                                    <i class="fa-solid fa-check"></i>
+                                                </button>
+                                            </form>
+                                        @endif
+                                        <button type="button" class="btn btn-sm btn-outline-secondary py-1 px-2" style="border-radius: 7px;"
+                                                onclick="document.getElementById('editSched-{{ $sched->id }}').classList.toggle('d-none')" title="Edit / Reschedule">
+                                            <i class="fa-solid fa-pen"></i>
+                                        </button>
+                                        <form action="{{ route('admin.call-schedules.destroy', $sched->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Delete this call schedule?');">
+                                            @csrf @method('DELETE')
+                                            <button type="submit" class="btn btn-sm btn-outline-danger py-1 px-2" style="border-radius: 7px;" title="Delete">
+                                                <i class="fa-solid fa-trash-can"></i>
+                                            </button>
+                                        </form>
+                                    </div>
+                                </div>
+
+                                {{-- Inline Edit / Reschedule Form --}}
+                                <form id="editSched-{{ $sched->id }}" action="{{ route('admin.call-schedules.update', $sched->id) }}" method="POST" class="d-none border-top mt-2 pt-2">
+                                    @csrf @method('PUT')
+                                    <div class="row g-2 mb-2">
+                                        <div class="col-6 col-md-3">
+                                            <input type="date" name="scheduled_date" class="form-control form-control-sm" value="{{ $sched->scheduled_date?->format('Y-m-d') }}" required>
+                                        </div>
+                                        <div class="col-6 col-md-3">
+                                            <input type="time" name="scheduled_time" class="form-control form-control-sm" value="{{ \Carbon\Carbon::parse($sched->scheduled_time)->format('H:i') }}" required>
+                                        </div>
+                                        <div class="col-6 col-md-3">
+                                            <select name="status" class="form-select form-select-sm">
+                                                @foreach(['pending', 'completed', 'missed', 'rescheduled', 'cancelled'] as $stOpt)
+                                                    <option value="{{ $stOpt }}" {{ $sched->status === $stOpt ? 'selected' : '' }}>{{ ucfirst($stOpt) }}</option>
+                                                @endforeach
+                                            </select>
+                                        </div>
+                                        <div class="col-6 col-md-3">
+                                            <select name="priority" class="form-select form-select-sm">
+                                                @foreach(['low', 'normal', 'high', 'urgent'] as $prOpt)
+                                                    <option value="{{ $prOpt }}" {{ $sched->priority === $prOpt ? 'selected' : '' }}>{{ ucfirst($prOpt) }}</option>
+                                                @endforeach
+                                            </select>
+                                        </div>
+                                    </div>
+                                    <div class="row g-2">
+                                        <div class="col-12 col-md-5">
+                                            <input type="text" name="notes" class="form-control form-control-sm" value="{{ $sched->notes }}" placeholder="Notes...">
+                                        </div>
+                                        <div class="col-12 col-md-5">
+                                            <input type="text" name="outcome" class="form-control form-control-sm" value="{{ $sched->outcome }}" placeholder="Call outcome...">
+                                        </div>
+                                        <div class="col-12 col-md-2">
+                                            <button type="submit" class="btn btn-sm btn-primary w-100" style="background: var(--accent); border-color: var(--accent); border-radius: 7px;">Save</button>
+                                        </div>
+                                    </div>
+                                </form>
+                            </div>
+                        @empty
+                            <div class="text-center text-muted small py-2">No follow-up calls scheduled for this customer yet.</div>
+                        @endforelse
+                    @endif
+                </div>
+            </div>
+
             {{-- Proposals & Human Approval Gate --}}
             <div class="admin-card mb-4">
                 <div class="admin-card-header">
