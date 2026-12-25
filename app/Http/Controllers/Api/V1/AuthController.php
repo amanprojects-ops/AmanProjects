@@ -32,13 +32,26 @@ class AuthController extends Controller
             ], 401);
         }
 
-        // Generate Sanctum token with scoped abilities for extension
+        if (!$user->canAccessAdminPanel()) {
+            return response()->json([
+                'status'     => 'error',
+                'error_code' => 'ACCOUNT_DISABLED',
+                'message'    => 'Your account is inactive or does not have admin panel access.',
+            ], 403);
+        }
+
+        $roles = $user->roles()->pluck('name')->values()->all();
+        $permissions = $this->resolvePermissions($user);
+
+        // Generate Sanctum token with scoped abilities for extension or mobile CRM
         $deviceName = $validated['device_name'] ?? 'LeadHarvest_Extension';
-        $token = $user->createToken($deviceName, [
+        $isMobileApp = str_starts_with(strtolower($deviceName), 'amanprojects_android') || str_contains(strtolower($deviceName), 'android');
+        $abilities = $isMobileApp ? ['*'] : [
             'leads:sync',
             'leads:validate',
             'leads:read',
-        ]);
+        ];
+        $token = $user->createToken($deviceName, $abilities);
 
         return response()->json([
             'status' => 'success',
@@ -47,10 +60,14 @@ class AuthController extends Controller
                 'token_type' => 'Bearer',
                 'expires_at' => now()->addYear()->toIso8601String(),
                 'user'       => [
-                    'id'    => $user->id,
-                    'name'  => $user->name,
-                    'email' => $user->email,
-                    'roles' => $user->roles()->pluck('name'),
+                    'id'          => $user->id,
+                    'name'        => $user->name,
+                    'email'       => $user->email,
+                    'phone'       => $user->phone ?? null,
+                    'is_active'   => (bool) ($user->is_active ?? true),
+                    'roles'       => $roles,
+                    'permissions' => $permissions,
+                    'is_admin'    => $user->isAdmin(),
                 ],
             ],
         ]);
@@ -66,11 +83,15 @@ class AuthController extends Controller
         return response()->json([
             'status' => 'success',
             'data'   => [
+                'id'          => $user->id,
                 'user_id'     => $user->id,
                 'name'        => $user->name,
                 'email'       => $user->email,
-                'roles'       => $user->roles()->pluck('name'),
-                'permissions' => $user->hasRole('super-admin') ? ['all'] : ['manage_leads'],
+                'phone'       => $user->phone ?? null,
+                'is_active'   => (bool) ($user->is_active ?? true),
+                'roles'       => $user->roles()->pluck('name')->values()->all(),
+                'permissions' => $this->resolvePermissions($user),
+                'is_admin'    => $user->isAdmin(),
             ],
         ]);
     }
@@ -86,5 +107,20 @@ class AuthController extends Controller
             'status'  => 'success',
             'message' => 'Token successfully revoked.',
         ]);
+    }
+
+    private function resolvePermissions(User $user): array
+    {
+        if ($user->isSuperAdmin()) {
+            return ['all'];
+        }
+
+        return $user->roles()
+            ->with('permissions:id,name')
+            ->get()
+            ->flatMap(fn ($role) => $role->permissions->pluck('name'))
+            ->unique()
+            ->values()
+            ->all();
     }
 }

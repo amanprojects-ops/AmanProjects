@@ -1,8 +1,13 @@
 <?php
 
+use App\Http\Controllers\Api\V1\AdminHubApiController;
 use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\CallScheduleApiController;
+use App\Http\Controllers\Api\V1\ContactApiController;
+use App\Http\Controllers\Api\V1\DashboardApiController;
 use App\Http\Controllers\Api\V1\LeadController;
 use App\Http\Controllers\Api\V1\ServiceCatalogController;
+use App\Http\Controllers\Api\V1\TeamApiController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -29,7 +34,7 @@ Route::prefix('v1')->group(function () {
 
     // Public Authentication Endpoint (throttled)
     Route::post('/auth/token', [AuthController::class, 'token'])
-        ->middleware('throttle:5,1');
+        ->middleware('throttle:10,1');
 
     // Protected API Endpoints (Sanctum Authenticated)
     Route::middleware('auth:sanctum')->group(function () {
@@ -37,6 +42,10 @@ Route::prefix('v1')->group(function () {
         // Session & Operator Profile
         Route::get('/auth/me', [AuthController::class, 'me']);
         Route::post('/auth/revoke', [AuthController::class, 'revoke']);
+        Route::put('/profile', [AdminHubApiController::class, 'updateProfile']);
+
+        // Dashboard Overview (RBAC-scoped)
+        Route::get('/dashboard', [DashboardApiController::class, 'index']);
 
         // Service Catalog Reference
         Route::get('/services', [ServiceCatalogController::class, 'index']);
@@ -46,16 +55,65 @@ Route::prefix('v1')->group(function () {
             Route::post('/sync', [LeadController::class, 'sync'])
                 ->middleware('throttle:60,1');
 
-            Route::get('/', [LeadController::class, 'index']);
-            Route::get('/{id}', [LeadController::class, 'show']);
-
             Route::post('/validate-contact', [LeadController::class, 'validateContact'])
                 ->middleware('throttle:60,1');
 
+            // Static bulk routes BEFORE /{id}
+            Route::post('/bulk-assign', [LeadController::class, 'bulkAssign']);
+            Route::delete('/bulk-delete', [LeadController::class, 'bulkDestroy']);
+
+            Route::get('/', [LeadController::class, 'index']);
+            Route::get('/{id}', [LeadController::class, 'show']);
+            Route::patch('/{id}/status', [LeadController::class, 'updateStatus']);
+            Route::delete('/{id}', [LeadController::class, 'destroy']);
+
             Route::post('/{id}/analyze', [LeadController::class, 'analyze']);
+            Route::get('/{id}/audit/pdf', [LeadController::class, 'auditPdf']);
             Route::post('/{id}/proposals', [LeadController::class, 'createProposal']);
+            Route::post('/{id}/proposals/{proposal}/approve', [LeadController::class, 'approveProposal']);
             Route::post('/{id}/opt-out', [LeadController::class, 'optOut']);
         });
+
+        // Customer Call Schedules & Follow-Up Reminders
+        Route::prefix('call-schedules')->group(function () {
+            Route::get('/', [CallScheduleApiController::class, 'index']);
+            Route::get('/due-reminders', [CallScheduleApiController::class, 'dueReminders']);
+            Route::post('/', [CallScheduleApiController::class, 'store']);
+            Route::put('/{id}', [CallScheduleApiController::class, 'update']);
+            Route::patch('/{id}/status', [CallScheduleApiController::class, 'updateStatus']);
+            Route::post('/{id}/send-email', [CallScheduleApiController::class, 'sendEmailReminder']);
+            Route::delete('/{id}', [CallScheduleApiController::class, 'destroy']);
+        });
+
+        // Public Contact Inquiries
+        Route::prefix('contacts')->group(function () {
+            Route::get('/', [ContactApiController::class, 'index']);
+            Route::get('/{id}', [ContactApiController::class, 'show']);
+            Route::post('/{id}/mark-replied', [ContactApiController::class, 'markReplied']);
+            Route::delete('/{id}', [ContactApiController::class, 'destroy']);
+        });
+
+        // Team Users, Roles & Permissions (Admin RBAC)
+        Route::prefix('users')->group(function () {
+            Route::get('/', [TeamApiController::class, 'usersIndex']);
+            Route::post('/', [TeamApiController::class, 'usersStore']);
+            Route::put('/{id}', [TeamApiController::class, 'usersUpdate']);
+            Route::patch('/{id}/toggle-active', [TeamApiController::class, 'usersToggleActive']);
+            Route::delete('/{id}', [TeamApiController::class, 'usersDestroy']);
+        });
+
+        Route::prefix('roles')->group(function () {
+            Route::get('/', [TeamApiController::class, 'rolesIndex']);
+            Route::post('/', [TeamApiController::class, 'rolesStore']);
+            Route::put('/{id}/permissions', [TeamApiController::class, 'rolesUpdatePermissions']);
+            Route::delete('/{id}', [TeamApiController::class, 'rolesDestroy']);
+        });
+
+        // API Tokens & Content Overview
+        Route::get('/api-tokens', [AdminHubApiController::class, 'tokensIndex']);
+        Route::post('/api-tokens', [AdminHubApiController::class, 'tokensStore']);
+        Route::delete('/api-tokens/{id}', [AdminHubApiController::class, 'tokensDestroy']);
+        Route::get('/content/summary', [AdminHubApiController::class, 'contentSummary']);
 
     });
 
