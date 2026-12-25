@@ -73,6 +73,26 @@
                 Leads &amp; Opportunities
             </a>
         </div>
+        @php
+            $dueCallsBadge = 0;
+            try {
+                if (\Illuminate\Support\Facades\Schema::hasTable('lead_call_schedules')) {
+                    $dueCallsBadge = \App\Models\LeadCallSchedule::where('status', 'pending')
+                        ->whereDate('scheduled_date', '<=', today())
+                        ->whereHas('lead')
+                        ->count();
+                }
+            } catch (\Throwable $e) {
+                $dueCallsBadge = 0;
+            }
+        @endphp
+        <div class="nav-item">
+            <a href="{{ route('admin.call-schedules.index') }}" class="{{ request()->routeIs('admin.call-schedules.*') ? 'active' : '' }}">
+                <span class="nav-icon"><i class="fa-solid fa-phone-volume"></i></span>
+                <span class="flex-grow-1">Call Reminders</span>
+                <span id="sidebarDueCallsBadge" class="badge rounded-pill bg-danger ms-auto" style="font-size: 10.5px; {{ $dueCallsBadge > 0 ? '' : 'display:none;' }}">{{ $dueCallsBadge }}</span>
+            </a>
+        </div>
         <div class="nav-item">
             <a href="{{ route('admin.api-tokens.index') }}" class="{{ request()->routeIs('admin.api-tokens.*') ? 'active' : '' }}">
                 <span class="nav-icon"><i class="fa-solid fa-key"></i></span>
