@@ -94,6 +94,18 @@ class Lead extends Model
         return $this->hasMany(IntegrationLog::class);
     }
 
+    public function callSchedules(): HasMany
+    {
+        return $this->hasMany(LeadCallSchedule::class)->orderBy('scheduled_at');
+    }
+
+    public function nextCallSchedule(): HasOne
+    {
+        return $this->hasOne(LeadCallSchedule::class)
+            ->where('status', 'pending')
+            ->orderBy('scheduled_at');
+    }
+
     public function assignedUser(): BelongsTo
     {
         return $this->belongsTo(User::class, 'assigned_user_id');
