@@ -1,0 +1,329 @@
+package com.amanprojects.crm.ui.leads
+
+import android.os.Bundle
+import android.view.View
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ProgressBar
+import android.widget.TextView
+import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
+import com.amanprojects.crm.AppConfig
+import com.amanprojects.crm.R
+import com.amanprojects.crm.core.ApiClient
+import com.amanprojects.crm.core.SessionManager
+import com.amanprojects.crm.core.SweetDialog
+import com.amanprojects.crm.core.UiUtils
+import com.amanprojects.crm.databinding.ActivityLeadDetailBinding
+import com.amanprojects.crm.ui.calls.CallScheduleDialogHelper
+import com.google.android.material.button.MaterialButton
+import org.json.JSONArray
+import org.json.JSONObject
+
+class LeadDetailActivity : AppCompatActivity() {
+
+    private lateinit var binding: ActivityLeadDetailBinding
+    private lateinit var session: SessionManager
+    private var leadId: Int = 0
+    private var currentLead: JSONObject? = null
+
+    private val statuses = listOf("new", "analyzed", "verified", "contacted", "proposal_sent", "won", "lost", "disqualified")
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        binding = ActivityLeadDetailBinding.inflate(layoutInflater)
+        setContentView(binding.root)
+        session = SessionManager(this)
+
+        leadId = intent.getIntExtra("lead_id", 0)
+        if (leadId <= 0) {
+            finish()
+            return
+        }
+
+        binding.btnBack.setOnClickListener { finish() }
+        binding.btnDeleteLead.visibility = if (session.hasPermission("leads.delete")) View.VISIBLE else View.GONE
+        binding.btnDeleteLead.setOnClickListener { confirmDelete() }
+
+        binding.btnChangeStatus.setOnClickListener { showStatusPicker() }
+        binding.btnRunAudit.setOnClickListener { runDigitalAudit() }
+        binding.btnDownloadPdf.setOnClickListener { downloadAuditPdf() }
+        binding.btnCreateProposal.setOnClickListener { showProposalDialog() }
+        binding.btnScheduleCall.setOnClickListener {
+            val name = currentLead?.optString("business_name") ?: "Lead #$leadId"
+            CallScheduleDialogHelper.showCreate(this, leadId, name) { loadLead() }
+        }
+
+        loadLead()
+    }
+
+    private fun loadLead() {
+        val loading = SweetDialog.loading(this, "Loading profile...")
+        ApiClient.get(this, "${AppConfig.API_LEADS}/$leadId") { res ->
+            loading.dismiss()
+            if (!res.ok) {
+                SweetDialog.error(this, "Error", res.message) { finish() }
+                return@get
+            }
+            val data = res.json?.optJSONObject("data") ?: return@get
+            currentLead = data
+            bindLead(data)
+        }
+    }
+
+    private fun bindLead(d: JSONObject) {
+        val name = d.optString("business_name", "Lead")
+        val phone = d.optString("primary_phone", "").takeIf { it != "null" } ?: ""
+        val email = d.optString("primary_email", "").takeIf { it != "null" } ?: ""
+        val website = d.optString("website", "").takeIf { it != "null" } ?: ""
+        val mapsUrl = d.optString("maps_url", "")
+        val waUrl = d.optString("whatsapp_url", "")
+        val status = d.optString("status", "new")
+
+        binding.tvHeaderTitle.text = name
+        binding.tvName.text = name
+        binding.tvMeta.text = "${d.optString("category", "Business").takeIf { it != "null" && it.isNotBlank() } ?: "Business"} · ★ ${d.optDouble("rating", 0.0)} (${d.optInt("review_count", 0)} reviews)"
+        binding.tvAddress.text = d.optString("address", "Address not provided").takeIf { it != "null" } ?: "Address not provided"
+
+        binding.btnChangeStatus.text = UiUtils.prettyLabel(status)
+        binding.tvContactLines.text = buildString {
+            append("Phone: ${phone.ifBlank { "N/A" }}\n")
+            append("Email: ${email.ifBlank { "N/A" }}\n")
+            append("Website: ${website.ifBlank { "None (Hot Opportunity!)" }}\n")
+            append("Assigned: ${d.optString("assigned_name", "Unassigned").takeIf { it != "null" && it.isNotBlank() } ?: "Unassigned"}")
+        }
+
+        binding.btnCall.setOnClickListener { UiUtils.dial(this, phone) }
+        binding.btnWhatsApp.setOnClickListener { UiUtils.openWhatsApp(this, waUrl, phone) }
+        binding.btnMaps.setOnClickListener { UiUtils.openUrl(this, mapsUrl) }
+        binding.btnEmail.setOnClickListener { UiUtils.sendEmail(this, email, "Digital Growth Proposal for $name") }
+        binding.btnWebsite.setOnClickListener { UiUtils.openUrl(this, website) }
+
+        bindAudit(d.optJSONObject("latest_analysis") ?: d.optJSONArray("opportunity_analyses")?.optJSONObject(0))
+        bindProposals(d.optJSONArray("proposals") ?: JSONArray())
+        bindCalls(d.optJSONArray("call_schedules") ?: JSONArray())
+    }
+
+    private fun bindAudit(a: JSONObject?) {
+        binding.auditScoresContainer.removeAllViews()
+        if (a == null) {
+            binding.tvAuditSummary.text = "No digital opportunity audit generated yet. Tap 'Run Audit' to score this business."
+            return
+        }
+        binding.tvAuditSummary.text = a.optString("executive_summary", "Digital audit ready.").takeIf { it != "null" } ?: "Digital audit ready."
+
+        val scores = listOf(
+            "Overall Opportunity" to a.optInt("overall_score", 0),
+            "Website Health" to a.optInt("web_score", 0),
+            "Mobile Readiness" to a.optInt("mobile_score", 0),
+            "SEO Strength" to a.optInt("seo_score", 0),
+            "Reputation Score" to a.optInt("reputation_score", 0)
+        )
+        scores.forEach { (label, score) ->
+            val tv = TextView(this).apply {
+                text = "$label: $score / 100"
+                textSize = 12f
+                setTextColor(ContextCompat.getColor(this@LeadDetailActivity, R.color.text_primary))
+            }
+            val bar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+                max = 100
+                progress = score.coerceIn(0, 100)
+                setPadding(0, 4, 0, 12)
+            }
+            binding.auditScoresContainer.addView(tv)
+            binding.auditScoresContainer.addView(bar)
+        }
+    }
+
+    private fun bindProposals(arr: JSONArray) {
+        binding.proposalsContainer.removeAllViews()
+        if (arr.length() == 0) {
+            binding.proposalsContainer.addView(TextView(this).apply {
+                text = "No proposals yet. Tap '+ Draft' to generate one."
+                textSize = 12f
+                setTextColor(ContextCompat.getColor(this@LeadDetailActivity, R.color.text_muted))
+            })
+            return
+        }
+        val canApprove = session.hasPermission("leads.proposals.approve")
+        for (i in 0 until arr.length()) {
+            val p = arr.optJSONObject(i) ?: continue
+            val pId = p.optInt("id")
+            val pStatus = p.optString("status", "draft")
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setBackgroundResource(R.drawable.bg_input_box)
+                val pad = (12 * resources.displayMetrics.density).toInt()
+                setPadding(pad, pad, pad, pad)
+            }
+            row.addView(TextView(this).apply {
+                text = "${p.optString("proposal_number", "#$pId")} · ${UiUtils.prettyLabel(pStatus)}"
+                textSize = 12f
+                setTypeface(null, android.graphics.Typeface.BOLD)
+                setTextColor(UiUtils.statusColor(this@LeadDetailActivity, pStatus))
+            })
+            row.addView(TextView(this).apply {
+                text = "${p.optString("title", "Proposal")} — ${p.optString("currency", "INR")} ${p.optString("total_amount", "0")}"
+                textSize = 13f
+                setTextColor(ContextCompat.getColor(this@LeadDetailActivity, R.color.text_primary))
+            })
+            if (canApprove && pStatus != "approved") {
+                val btn = MaterialButton(this).apply {
+                    text = "Approve Proposal"
+                    isAllCaps = false
+                    setOnClickListener { approveProposal(pId) }
+                }
+                row.addView(btn)
+            }
+            val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                bottomMargin = (8 * resources.displayMetrics.density).toInt()
+            }
+            binding.proposalsContainer.addView(row, lp)
+        }
+    }
+
+    private fun bindCalls(arr: JSONArray) {
+        binding.callsContainer.removeAllViews()
+        if (arr.length() == 0) {
+            binding.callsContainer.addView(TextView(this).apply {
+                text = "No follow-up calls scheduled."
+                textSize = 12f
+                setTextColor(ContextCompat.getColor(this@LeadDetailActivity, R.color.text_muted))
+            })
+            return
+        }
+        for (i in 0 until arr.length()) {
+            val s = arr.optJSONObject(i) ?: continue
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setBackgroundResource(R.drawable.bg_input_box)
+                val pad = (10 * resources.displayMetrics.density).toInt()
+                setPadding(pad, pad, pad, pad)
+            }
+            val status = s.optString("status", "pending")
+            row.addView(TextView(this).apply {
+                text = "${s.optString("scheduled_at_label")} · ${UiUtils.prettyLabel(status)}"
+                textSize = 12f
+                setTypeface(null, android.graphics.Typeface.BOLD)
+                setTextColor(UiUtils.statusColor(this@LeadDetailActivity, status))
+            })
+            val notes = s.optString("notes", "")
+            if (notes.isNotBlank()) {
+                row.addView(TextView(this).apply {
+                    text = notes
+                    textSize = 12f
+                    setTextColor(ContextCompat.getColor(this@LeadDetailActivity, R.color.text_secondary))
+                })
+            }
+            val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                bottomMargin = (8 * resources.displayMetrics.density).toInt()
+            }
+            binding.callsContainer.addView(row, lp)
+        }
+    }
+
+    private fun showStatusPicker() {
+        val labels = statuses.map { UiUtils.prettyLabel(it) }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("Update Lead Status")
+            .setItems(labels) { _, which ->
+                val body = JSONObject().put("status", statuses[which])
+                ApiClient.patch(this, "${AppConfig.API_LEADS}/$leadId/status", body) { res ->
+                    if (res.ok) {
+                        SweetDialog.success(this, "Updated", res.message) { loadLead() }
+                    } else {
+                        SweetDialog.error(this, "Error", res.message)
+                    }
+                }
+            }
+            .show()
+    }
+
+    private fun runDigitalAudit() {
+        val loading = SweetDialog.loading(this, "Running digital audit...")
+        ApiClient.post(this, "${AppConfig.API_LEADS}/$leadId/analyze") { res ->
+            loading.dismiss()
+            if (res.ok) {
+                SweetDialog.success(this, "Audit Complete!", "Digital opportunity score refreshed.") { loadLead() }
+            } else {
+                SweetDialog.error(this, "Audit Failed", res.message)
+            }
+        }
+    }
+
+    private fun downloadAuditPdf() {
+        val loading = SweetDialog.loading(this, "Generating Audit PDF...")
+        ApiClient.downloadFile(this, "${AppConfig.API_LEADS}/$leadId/audit/pdf", "audit-lead-$leadId.pdf") { ok, file, msg ->
+            loading.dismiss()
+            if (ok && file != null) {
+                UiUtils.openPdf(this, file)
+            } else {
+                SweetDialog.error(this, "PDF Error", msg)
+            }
+        }
+    }
+
+    private fun showProposalDialog() {
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            val pad = (20 * resources.displayMetrics.density).toInt()
+            setPadding(pad, pad / 2, pad, 0)
+        }
+        val etTitle = EditText(this).apply {
+            hint = "Proposal Title (optional)"
+        }
+        val etDiscount = EditText(this).apply {
+            hint = "Discount amount (e.g. 0)"
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
+        }
+        container.addView(etTitle)
+        container.addView(etDiscount)
+
+        AlertDialog.Builder(this)
+            .setTitle("Create Proposal Draft")
+            .setView(container)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Generate Draft") { _, _ ->
+                val body = JSONObject().apply {
+                    etTitle.text?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let { put("title", it) }
+                    put("currency", "INR")
+                    put("discount_amount", etDiscount.text?.toString()?.toDoubleOrNull() ?: 0.0)
+                }
+                val loading = SweetDialog.loading(this, "Generating proposal...")
+                ApiClient.post(this, "${AppConfig.API_LEADS}/$leadId/proposals", body) { res ->
+                    loading.dismiss()
+                    if (res.ok) {
+                        SweetDialog.success(this, "Proposal Created!", "Draft proposal generated successfully.") { loadLead() }
+                    } else {
+                        SweetDialog.error(this, "Failed", res.message)
+                    }
+                }
+            }
+            .show()
+    }
+
+    private fun approveProposal(proposalId: Int) {
+        SweetDialog.confirm(this, "Approve Proposal?", "Mark this proposal as approved for client delivery.", "Approve") {
+            ApiClient.post(this, "${AppConfig.API_LEADS}/$leadId/proposals/$proposalId/approve") { res ->
+                if (res.ok) {
+                    SweetDialog.success(this, "Approved!", res.message) { loadLead() }
+                } else {
+                    SweetDialog.error(this, "Failed", res.message)
+                }
+            }
+        }
+    }
+
+    private fun confirmDelete() {
+        SweetDialog.confirm(this, "Delete Lead?", "This lead will be archived from your active pipeline.", "Delete", isDestructive = true) {
+            ApiClient.delete(this, "${AppConfig.API_LEADS}/$leadId") { res ->
+                if (res.ok) {
+                    SweetDialog.success(this, "Deleted", res.message) { finish() }
+                } else {
+                    SweetDialog.error(this, "Error", res.message)
+                }
+            }
+        }
+    }
+}

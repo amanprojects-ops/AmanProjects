@@ -1,10 +1,12 @@
 package com.amanprojects.crm
 
 import android.os.Bundle
+import android.text.Editable
+import android.text.TextWatcher
 import android.view.View
-import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import com.amanprojects.crm.core.SweetDialog
 import com.amanprojects.crm.databinding.ActivitySetupBinding
 
 class SetupActivity : AppCompatActivity() {
@@ -16,60 +18,61 @@ class SetupActivity : AppCompatActivity() {
         binding = ActivitySetupBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
-        binding.etBaseUrl.setText(AppConfig.getBaseUrl(this))
+        binding.btnBack.setOnClickListener { finish() }
 
-        binding.btnPresetProd.setOnClickListener {
-            binding.etBaseUrl.setText(AppConfig.DEFAULT_BASE_URL)
-            binding.tvTestStatus.visibility = View.GONE
+        val current = AppConfig.getBaseUrl(this)
+        binding.etServerUrl.setText(current)
+        updatePreview(current)
+
+        binding.etServerUrl.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(s: Editable?) {
+                updatePreview(s?.toString().orEmpty())
+            }
+        })
+
+        binding.btnPresetLive.setOnClickListener {
+            binding.etServerUrl.setText(AppConfig.DEFAULT_BASE_URL)
         }
-
-        binding.btnPresetEmulator.setOnClickListener {
-            binding.etBaseUrl.setText(AppConfig.EMULATOR_BASE_URL)
-            binding.tvTestStatus.visibility = View.GONE
+        binding.btnPresetLocal.setOnClickListener {
+            binding.etServerUrl.setText(AppConfig.EMULATOR_BASE_URL)
         }
 
         binding.btnTestConnection.setOnClickListener {
-            val raw = binding.etBaseUrl.text?.toString()?.trim().orEmpty()
-            if (!AppConfig.isValidBaseUrl(raw)) {
-                binding.tilBaseUrl.error = "Enter a valid http:// or https:// URL"
-                return@setOnClickListener
-            }
-            binding.tilBaseUrl.error = null
+            val raw = binding.etServerUrl.text?.toString().orEmpty()
+            binding.tvPingResult.visibility = View.VISIBLE
+            binding.tvPingResult.setTextColor(ContextCompat.getColor(this, R.color.text_secondary))
+            binding.tvPingResult.text = "Testing connection..."
             binding.btnTestConnection.isEnabled = false
-            binding.tvTestStatus.visibility = View.VISIBLE
-            binding.tvTestStatus.setTextColor(ContextCompat.getColor(this, R.color.text_secondary))
-            binding.tvTestStatus.text = "Testing ${AppConfig.normalizeBaseUrl(raw)}${AppConfig.API_PREFIX}${AppConfig.API_PING}..."
 
             Thread {
                 val (ok, msg) = AppConfig.pingServer(raw)
                 runOnUiThread {
                     binding.btnTestConnection.isEnabled = true
-                    binding.tvTestStatus.text = if (ok) "✓ $msg" else "✕ $msg"
-                    binding.tvTestStatus.setTextColor(
-                        ContextCompat.getColor(
-                            this,
-                            if (ok) android.R.color.holo_green_dark else android.R.color.holo_red_dark
-                        )
+                    binding.tvPingResult.setTextColor(
+                        ContextCompat.getColor(this, if (ok) R.color.status_success else R.color.status_danger)
                     )
+                    binding.tvPingResult.text = msg
                 }
             }.start()
         }
 
         binding.btnSaveUrl.setOnClickListener {
-            val raw = binding.etBaseUrl.text?.toString()?.trim().orEmpty()
+            val raw = binding.etServerUrl.text?.toString().orEmpty()
             if (!AppConfig.isValidBaseUrl(raw)) {
-                binding.tilBaseUrl.error = "Enter a valid http:// or https:// URL"
+                SweetDialog.error(this, "Invalid URL", "Please enter a valid http:// or https:// base URL.")
                 return@setOnClickListener
             }
-            binding.tilBaseUrl.error = null
             AppConfig.setBaseUrl(this, raw)
-            Toast.makeText(this, "Server URL saved!", Toast.LENGTH_SHORT).show()
-            setResult(RESULT_OK)
-            finish()
+            SweetDialog.success(this, "Saved!", "API Base URL updated to:\n${AppConfig.apiBaseUrl(this)}") {
+                finish()
+            }
         }
+    }
 
-        binding.btnCancel.setOnClickListener {
-            finish()
-        }
+    private fun updatePreview(raw: String) {
+        val clean = AppConfig.normalizeBaseUrl(raw)
+        binding.tvApiEndpointPreview.text = "API: ${if (clean.isEmpty()) "..." else "$clean${AppConfig.API_PREFIX}"}"
     }
 }
