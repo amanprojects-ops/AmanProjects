@@ -801,6 +801,20 @@
                             box.remove();
                         });
                         stack.appendChild(box);
+
+                        // Also trigger native browser desktop notification if already permitted
+                        if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+                            try {
+                                const n = new Notification((r.is_overdue ? '⏰ Overdue Call: ' : '📞 Call Reminder: ') + r.business_name, {
+                                    body: r.scheduled_at + (r.phone ? ' · ' + r.phone : '') + (r.notes ? ' — ' + r.notes : ''),
+                                    tag: 'call-rem-local-' + r.id,
+                                });
+                                n.onclick = function () {
+                                    window.focus();
+                                    window.location.href = r.lead_url;
+                                };
+                            } catch (_) {}
+                        }
                     });
                 } catch (e) {}
             }
