@@ -3,12 +3,14 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Mail\CallReminderMail;
 use App\Models\Lead;
 use App\Models\LeadCallSchedule;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\View\View;
 
@@ -224,6 +226,29 @@ class CallScheduleController extends Controller
         $schedule->delete();
 
         return back()->with('success', 'Scheduled call deleted.');
+    }
+
+    /**
+     * Manually trigger an email reminder for a scheduled call via configured SMTP/Mail.
+     */
+    public function sendEmailReminder(Request $request, int $id): RedirectResponse
+    {
+        $schedule = LeadCallSchedule::with(['lead', 'user'])->findOrFail($id);
+        $recipientEmail = $schedule->user?->email ?: $request->user()?->email;
+
+        if (empty($recipientEmail)) {
+            return back()->withErrors(['email' => 'No recipient email address found for this user.']);
+        }
+
+        try {
+            Mail::to($recipientEmail)->send(new CallReminderMail($schedule));
+            if (Schema::hasColumn('lead_call_schedules', 'email_reminded_at')) {
+                $schedule->update(['email_reminded_at' => now()]);
+            }
+            return back()->with('success', "Email reminder sent to {$recipientEmail}.");
+        } catch (\Throwable $e) {
+            return back()->withErrors(['email' => 'Failed to send email: ' . $e->getMessage()]);
+        }
     }
 
     /**
