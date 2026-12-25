@@ -39,6 +39,82 @@ Available automatically inside the Android app:
 - `window.AndroidCRM.openServerSetup()`
 - `window.AndroidCRM.getAppVersion()`
 
+---
+
+## Website & API Integration Guide
+
+### 1. Single Common Base URL (`AppConfig.kt`)
+All website and API URLs are managed in **one single place** — never hardcode URLs in activities:
+- Default production URL is configured in `app/build.gradle.kts`:
+  ```kotlin
+  buildConfigField("String", "DEFAULT_BASE_URL", "\"https://amanprojects.com\"")
+  ```
+- Runtime switcher inside the app (**Menu → Server URL Settings → `SetupActivity`**) lets you switch between:
+  - **Live Site:** `AppConfig.DEFAULT_BASE_URL` (`https://amanprojects.com`)
+  - **Local Emulator:** `AppConfig.EMULATOR_BASE_URL` (`http://10.0.2.2/AmanProjects`)
+  - **Custom URL:** Any valid `http://` or `https://` server
+- Helper methods exposed by `AppConfig`:
+  - `AppConfig.adminUrl(context, "leads")` → `{baseUrl}/admin/leads`
+  - `AppConfig.apiBaseUrl(context)` → `{baseUrl}/api/v1`
+  - `AppConfig.apiUrl(context, AppConfig.API_PING)` → `{baseUrl}/api/v1/ping`
+  - `AppConfig.pingServer(rawBaseUrl)` → Live connectivity test (`Pair<Boolean, String>`)
+
+> **Local HTTP Note:** `res/xml/network_security_config.xml` allows HTTP only for `localhost`, `10.0.2.2`, `127.0.0.1`, and `192.168.0.1`. Production builds require HTTPS.
+
+### 2. REST API v1 Endpoints (`routes/api.php`)
+
+| Method | Endpoint | Auth | Purpose |
+|---|---|---|---|
+| `GET` | `/api/v1/ping` | Public | Lightweight health & connectivity test |
+| `POST` | `/api/v1/auth/token` | Public (`throttle:5,1`) | Exchange email & password for Sanctum Bearer token |
+| `GET` | `/api/v1/auth/me` | `auth:sanctum` | Verify token and fetch user profile/roles |
+| `POST` | `/api/v1/auth/revoke` | `auth:sanctum` | Revoke current Bearer token |
+| `GET` | `/api/v1/services` | `auth:sanctum` | Fetch active services & pricing plans |
+| `POST` | `/api/v1/leads/sync` | `auth:sanctum` (`throttle:60,1`) | Idempotently sync 1–250 leads per batch |
+| `GET` | `/api/v1/leads` | `auth:sanctum` | Paginated leads list (`status`, `category`, `search`, `per_page`) |
+| `GET` | `/api/v1/leads/{id}` | `auth:sanctum` | Full lead dossier with contacts, analyses & proposals |
+| `POST` | `/api/v1/leads/validate-contact` | `auth:sanctum` (`throttle:60,1`) | Batch validate 1–50 emails & phone numbers |
+| `POST` | `/api/v1/leads/{id}/analyze` | `auth:sanctum` | Run Digital Opportunity Audit |
+| `POST` | `/api/v1/leads/{id}/proposals` | `auth:sanctum` | Generate draft proposal (requires admin approval) |
+| `POST` | `/api/v1/leads/{id}/opt-out` | `auth:sanctum` | Opt-out blacklist & PII scrub |
+
+### 3. Kotlin API Call Example (Using `AppConfig`)
+```kotlin
+// Call from a background thread (never on the UI main thread)
+fun fetchMe(context: Context, bearerToken: String): Pair<Int, String> {
+    val url = AppConfig.apiUrl(context, AppConfig.API_AUTH_ME)
+    val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+        requestMethod = "GET"
+        connectTimeout = 8000
+        readTimeout = 8000
+        setRequestProperty("Accept", "application/json")
+        setRequestProperty("Authorization", "Bearer $bearerToken")
+        setRequestProperty("X-Client-Name", "AmanProjectsCRM-Android")
+        setRequestProperty("X-Client-Version", BuildConfig.VERSION_NAME)
+    }
+    val code = conn.responseCode
+    val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+    val body = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+    conn.disconnect()
+    return code to body
+}
+```
+
+### 4. Safe Sync & Idempotency Rules
+- Always send a fresh UUID v4 **`X-Idempotency-Key`** header on `POST /api/v1/leads/sync`.
+- Send max **50 leads per chunk** (server limit is `250`).
+- Only auto-retry transient gateway/network failures (`502`, `503`, `504`); **never auto-retry HTTP `500`**.
+- Handle **`409 Conflict`** gracefully (`IDEMPOTENCY_CONFLICT` or `SYNC_IN_PROGRESS`).
+- Handle **`401 Unauthorized`** by prompting re-authentication or renewing the token in **Admin → API Tokens**.
+
+### 5. WebView Session Endpoints (Inside App)
+All interactive Admin Panel actions inside `MainActivity` automatically use authenticated session cookies + CSRF:
+- Call Reminders feed: `GET /admin/call-schedules/due-reminders` (triggers `window.AndroidCRM.showNotification`)
+- Send email reminder: `POST /admin/call-schedules/{id}/send-email`
+- Audit PDF download: `GET /admin/leads/{id}/audit/pdf?download=1` (saved to Android `Downloads/`)
+- Bulk Assign / Delete: `POST /admin/leads/bulk-assign`, `DELETE /admin/leads/bulk-delete`
+- Full API Reference: see [`../API_DOCUMENTATION.md`](../API_DOCUMENTATION.md) or visit **`{baseUrl}/api-docs`**.
+
 ## Project Structure
 ```text
 android_app/
