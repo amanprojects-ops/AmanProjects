@@ -1,0 +1,37 @@
+{
+  "name": "AmanProjects CRM & Admin",
+  "short_name": "Aman CRM",
+  "description": "Manage leads, customer calls, audits, proposals, and team roles on Android & Tablet.",
+  "start_url": "/admin",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0f172a",
+  "theme_color": "#4f46e5",
+  "icons": [
+    {
+      "src": "/icons/admin-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/admin-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Leads",
+      "short_name": "Leads",
+      "url": "/admin/leads"
+    },
+    {
+      "name": "Call Reminders",
+      "short_name": "Calls",
+      "url": "/admin/call-schedules"
+    }
+  ]
+}
