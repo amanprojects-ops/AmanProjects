@@ -11,6 +11,7 @@ use App\Services\OpportunityAnalysisEngine;
 use App\Services\ProposalGenerator;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class LeadAdminController extends Controller
@@ -271,7 +272,115 @@ class LeadAdminController extends Controller
     }
 
     /**
-     * Display lead detail dossier
+     * Validate and return a safe HTTP(S) URL (blocks javascript:, data:, etc.).
+     */
+    private function sanitizeHttpUrl(?string $raw): ?string
+    {
+        if (empty($raw)) {
+            return null;
+        }
+        $url = trim($raw);
+        if (!preg_match('/^https?:\/\//i', $url)) {
+            return null;
+        }
+        return filter_var($url, FILTER_VALIDATE_URL) ? $url : null;
+    }
+
+    /**
+     * Allow only genuine Google Maps URLs for provenance links.
+     */
+    private function sanitizeGoogleMapsUrl(?string $raw): ?string
+    {
+        $url = $this->sanitizeHttpUrl($raw);
+        if (!$url) {
+            return null;
+        }
+        $host = strtolower((string) parse_url($url, PHP_URL_HOST));
+        $path = strtolower((string) parse_url($url, PHP_URL_PATH));
+
+        $isGoogleMapsHost =
+            (bool) preg_match('/^(www\.)?maps\.google\.[a-z.]+$/', $host) ||
+            in_array($host, ['goo.gl', 'maps.app.goo.gl', 'g.page', 'g.co'], true) ||
+            ((bool) preg_match('/^(www\.)?google\.[a-z.]+$/', $host) && str_starts_with($path, '/maps'));
+
+        return $isGoogleMapsHost ? $url : null;
+    }
+
+    /**
+     * Build safe Google Maps profile links, embed URL, and quick contact URLs from stored lead data.
+     */
+    private function buildGoogleMapsProfileData(Lead $lead): array
+    {
+        $hasCoords = $lead->latitude !== null && $lead->longitude !== null
+            && (float) $lead->latitude >= -90 && (float) $lead->latitude <= 90
+            && (float) $lead->longitude >= -180 && (float) $lead->longitude <= 180;
+
+        $lat = $hasCoords ? (float) $lead->latitude : null;
+        $lng = $hasCoords ? (float) $lead->longitude : null;
+        $coordStr = $hasCoords ? "{$lat},{$lng}" : null;
+
+        $queryParts = array_filter([trim($lead->business_name ?? ''), trim($lead->address ?? '')]);
+        $textQuery = implode(', ', $queryParts);
+
+        $trustedProvenance = $this->sanitizeGoogleMapsUrl($lead->provenance_url);
+
+        if ($trustedProvenance) {
+            $openUrl = $trustedProvenance;
+        } elseif (!empty($lead->google_place_id) && !empty($textQuery)) {
+            $openUrl = 'https://www.google.com/maps/search/?api=1&query=' . rawurlencode($textQuery)
+                . '&query_place_id=' . rawurlencode($lead->google_place_id);
+        } elseif ($coordStr) {
+            $openUrl = 'https://www.google.com/maps/search/?api=1&query=' . rawurlencode($coordStr);
+        } elseif (!empty($textQuery)) {
+            $openUrl = 'https://www.google.com/maps/search/?api=1&query=' . rawurlencode($textQuery);
+        } else {
+            $openUrl = null;
+        }
+
+        $destination = $coordStr ?: $textQuery;
+        $directionsUrl = $destination
+            ? 'https://www.google.com/maps/dir/?api=1&destination=' . rawurlencode($destination)
+            : null;
+
+        $reviewsUrl = !empty($textQuery)
+            ? 'https://www.google.com/maps/search/?api=1&query=' . rawurlencode($textQuery . ' reviews')
+            : $openUrl;
+
+        $embedQuery = $coordStr ?: $textQuery;
+        $embedUrl = $embedQuery
+            ? 'https://maps.google.com/maps?q=' . rawurlencode($embedQuery) . '&t=&z=15&ie=UTF8&iwloc=&output=embed'
+            : null;
+
+        $phone = $lead->primary_phone ?? '';
+        $isMobile = $lead->contacts->contains(fn ($c) => in_array($c->type, ['mobile', 'whatsapp']))
+            || $this->isIndianMobile($phone);
+        $digits = preg_replace('/\D/', '', $phone);
+        $waDigits = null;
+        if (strlen($digits) === 10 && preg_match('/^[6-9]/', $digits)) {
+            $waDigits = '91' . $digits;
+        } elseif (str_starts_with($digits, '91') && strlen($digits) === 12) {
+            $waDigits = $digits;
+        } elseif (str_starts_with($digits, '0') && strlen($digits) === 11 && preg_match('/^0[6-9]/', $digits)) {
+            $waDigits = '91' . substr($digits, 1);
+        }
+
+        return [
+            'has_coords'     => $hasCoords,
+            'coord_str'      => $coordStr,
+            'open_url'       => $openUrl,
+            'directions_url' => $directionsUrl,
+            'reviews_url'    => $reviewsUrl,
+            'embed_url'      => $embedUrl,
+            'is_trusted_src' => (bool) $trustedProvenance,
+            'safe_website'   => $this->sanitizeHttpUrl($lead->website),
+            'is_in_mobile'   => $isMobile,
+            'whatsapp_url'   => ($isMobile && $waDigits) ? 'https://wa.me/' . $waDigits : null,
+            'tel_href'       => $phone ? 'tel:' . preg_replace('/[^\d+]/', '', $phone) : null,
+        ];
+    }
+
+    /**
+     * Display lead detail dossier & safe Google Maps profile view
      */
     public function show(int $id): View
     {
@@ -286,8 +395,9 @@ class LeadAdminController extends Controller
 
         $services = Service::active()->get();
         $plans = Plan::all();
+        $googleMaps = $this->buildGoogleMapsProfileData($lead);
 
-        return view('admin.leads.show', compact('lead', 'services', 'plans'));
+        return view('admin.leads.show', compact('lead', 'services', 'plans', 'googleMaps'));
     }
 
     /**
@@ -360,14 +470,60 @@ class LeadAdminController extends Controller
     }
 
     /**
-     * Soft delete lead
+     * Archive (soft delete) or permanently delete a single lead
      */
-    public function destroy(int $id): RedirectResponse
+    public function destroy(Request $request, int $id): RedirectResponse
     {
-        $lead = Lead::findOrFail($id);
+        $lead = Lead::withTrashed()->findOrFail($id);
+        $isPermanent = $request->input('delete_mode') === 'permanent' || $request->boolean('permanent');
+
+        if ($isPermanent) {
+            $name = $lead->business_name;
+            $lead->forceDelete();
+
+            return redirect()->route('admin.leads.index')
+                ->with('success', "Lead \"{$name}\" (#{$id}) permanently deleted.");
+        }
+
         $lead->delete();
 
         return redirect()->route('admin.leads.index')
             ->with('success', "Lead #{$id} archived successfully.");
+    }
+
+    /**
+     * Bulk archive (soft delete) or permanently delete selected leads safely
+     */
+    public function bulkDestroy(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'lead_ids'    => 'required|array|min:1|max:200',
+            'lead_ids.*'  => 'integer|distinct',
+            'delete_mode' => 'nullable|in:archive,permanent',
+        ]);
+
+        $ids = $validated['lead_ids'];
+        $mode = $validated['delete_mode'] ?? 'archive';
+
+        $affected = DB::transaction(function () use ($ids, $mode) {
+            $leads = Lead::withTrashed()->whereIn('id', $ids)->get();
+            $count = 0;
+            foreach ($leads as $lead) {
+                if ($mode === 'permanent') {
+                    $lead->forceDelete();
+                } else {
+                    if (!$lead->trashed()) {
+                        $lead->delete();
+                    }
+                }
+                $count++;
+            }
+            return $count;
+        });
+
+        $verb = $mode === 'permanent' ? 'permanently deleted' : 'archived';
+
+        return redirect()->route('admin.leads.index')
+            ->with('success', "{$affected} lead(s) {$verb} successfully.");
     }
 }
