@@ -1,105 +1,398 @@
 @extends('layouts.admin')
 
-@section('title', $lead->business_name . ' — Dossier')
+@section('title', $lead->business_name . ' — Google Maps Profile')
+
+@push('styles')
+<style>
+    .lead-profile-page .btn {
+        text-transform: none !important;
+        letter-spacing: 0 !important;
+        font-weight: 600;
+        box-shadow: none;
+    }
+
+    /* ── Business Profile Hero Card ── */
+    .profile-hero {
+        background: #fff;
+        border: 1px solid #e2e8f0;
+        border-radius: 18px;
+        overflow: hidden;
+        box-shadow: 0 4px 20px rgba(15, 23, 42, 0.06);
+        margin-bottom: 22px;
+    }
+    .profile-hero-banner {
+        height: 112px;
+        background: linear-gradient(135deg, #1e1b4b 0%, #3730a3 55%, #0ea5e9 100%);
+        position: relative;
+    }
+    .profile-hero-banner::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: radial-gradient(circle at 80% 30%, rgba(255,255,255,0.18), transparent 55%);
+    }
+    .profile-hero-body {
+        padding: 0 24px 22px;
+        position: relative;
+    }
+    .profile-avatar-row {
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 14px;
+        margin-top: -36px;
+        margin-bottom: 14px;
+    }
+    .profile-avatar-badge {
+        width: 76px;
+        height: 76px;
+        border-radius: 18px;
+        background: linear-gradient(135deg, #4f46e5, #06b6d4);
+        border: 4px solid #fff;
+        color: #fff;
+        font-size: 26px;
+        font-weight: 800;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 8px 20px rgba(15, 23, 42, 0.16);
+        flex-shrink: 0;
+    }
+    .profile-rating-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 6px 12px;
+        border-radius: 999px;
+        background: #fffbeb;
+        border: 1px solid #fde68a;
+        color: #92400e;
+        font-size: 13px;
+        font-weight: 700;
+    }
+    .profile-quick-bar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 16px;
+        padding-top: 16px;
+        border-top: 1px solid #f1f5f9;
+    }
+    .btn-wa {
+        background: #16a34a;
+        color: #fff;
+        border: none;
+    }
+    .btn-wa:hover { background: #15803d; color: #fff; }
+    .btn-maps {
+        background: #ea4335;
+        color: #fff;
+        border: none;
+    }
+    .btn-maps:hover { background: #d33426; color: #fff; }
+
+    /* ── Safe Google Maps Embed Card ── */
+    .maps-embed-frame {
+        width: 100%;
+        height: 290px;
+        border: 0;
+        display: block;
+        background: #e2e8f0;
+    }
+    .maps-actions-strip {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        padding: 12px 16px;
+        background: #f8fafc;
+        border-top: 1px solid #e2e8f0;
+    }
+    .profile-copy-btn {
+        border: none;
+        background: transparent;
+        color: #64748b;
+        cursor: pointer;
+        padding: 2px 6px;
+        border-radius: 6px;
+        font-size: 12px;
+    }
+    .profile-copy-btn:hover { background: #e2e8f0; color: #0f172a; }
+    .profile-kv-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 12px;
+        padding: 9px 0;
+        border-bottom: 1px solid #f1f5f9;
+        font-size: 13px;
+    }
+    .profile-kv-row:last-child { border-bottom: none; }
+    .profile-kv-row .k { color: #64748b; flex-shrink: 0; }
+    .profile-kv-row .v { color: #0f172a; font-weight: 600; text-align: right; word-break: break-word; min-width: 0; }
+</style>
+@endpush
 
 @section('content')
-<div class="container-fluid px-0">
+@php
+    $initials = collect(preg_split('/\s+/', trim($lead->business_name)))
+        ->filter()->take(2)->map(fn($w) => mb_strtoupper(mb_substr($w, 0, 1)))->implode('') ?: 'LD';
+    $rating = (float) ($lead->rating ?? 0);
+    $fullStars = (int) floor($rating);
+    $hasHalf = ($rating - $fullStars) >= 0.4;
+    $maps = $googleMaps ?? [];
+@endphp
 
-    {{-- Breadcrumb & Back --}}
-    <a href="{{ route('admin.leads.index') }}" class="back-link">
-        <i class="fa-solid fa-arrow-left"></i> Back to Leads List
-    </a>
+<div class="container-fluid px-0 lead-profile-page">
 
-    {{-- Dossier Header --}}
-    <div class="d-flex align-items-center justify-content-between mb-4 flex-wrap gap-3">
-        <div>
-            <div class="d-flex align-items-center gap-2 mb-1">
-                <h1 class="h3 mb-0 text-dark fw-bold">{{ $lead->business_name }}</h1>
-                <span class="status-badge {{ $lead->status === 'new' ? 'draft' : ($lead->status === 'won' ? 'published' : 'active') }}">
-                    {{ ucfirst(str_replace('_', ' ', $lead->status)) }}
-                </span>
-            </div>
-            <p class="text-muted small mb-0">
-                <i class="fa-solid fa-tag me-1"></i>{{ $lead->category ?? 'General Business' }} &bull;
-                <i class="fa-solid fa-clock me-1"></i>Captured on {{ $lead->created_at->format('M d, Y h:i A') }}
-                @if($lead->provenance_source)
-                    &bull; Source: <span class="badge bg-light text-secondary">{{ $lead->provenance_source }}</span>
-                @endif
-            </p>
-        </div>
+    {{-- Top Navigation --}}
+    <div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
+        <a href="{{ route('admin.leads.index') }}" class="back-link mb-0">
+            <i class="fa-solid fa-arrow-left"></i> Back to Leads List
+        </a>
         <div class="d-flex align-items-center gap-2">
-            <form action="{{ route('admin.leads.analyze', $lead->id) }}" method="POST">
-                @csrf
-                <button type="submit" class="btn btn-primary shadow-sm" style="background: var(--accent); border-color: var(--accent);">
-                    <i class="fa-solid fa-bolt me-1"></i> Run Digital Audit
-                </button>
-            </form>
             <form action="{{ route('admin.leads.destroy', $lead->id) }}" method="POST" onsubmit="return confirm('Archive this lead?');">
                 @csrf
                 @method('DELETE')
-                <button type="submit" class="btn btn-outline-danger">
+                <input type="hidden" name="delete_mode" value="archive" />
+                <button type="submit" class="btn btn-sm btn-outline-warning" style="border-radius: 8px;">
                     <i class="fa-solid fa-box-archive me-1"></i> Archive
+                </button>
+            </form>
+            <form action="{{ route('admin.leads.destroy', $lead->id) }}" method="POST" onsubmit="return confirm('PERMANENTLY delete this lead and all related records? This cannot be undone!');">
+                @csrf
+                @method('DELETE')
+                <input type="hidden" name="delete_mode" value="permanent" />
+                <button type="submit" class="btn btn-sm btn-outline-danger" style="border-radius: 8px;">
+                    <i class="fa-solid fa-trash-can me-1"></i> Delete Permanently
                 </button>
             </form>
         </div>
     </div>
 
+    {{-- Business Profile Hero Card --}}
+    <div class="profile-hero">
+        <div class="profile-hero-banner"></div>
+        <div class="profile-hero-body">
+            <div class="profile-avatar-row">
+                <div class="d-flex align-items-end gap-3 flex-wrap">
+                    <div class="profile-avatar-badge">{{ $initials }}</div>
+                    <div class="pb-1">
+                        <div class="d-flex align-items-center flex-wrap gap-2 mb-1">
+                            <h1 class="h4 mb-0 fw-bold text-dark">{{ $lead->business_name }}</h1>
+                            <span class="status-badge {{ $lead->status === 'new' ? 'draft' : ($lead->status === 'won' ? 'published' : 'active') }}">
+                                {{ ucfirst(str_replace('_', ' ', $lead->status)) }}
+                            </span>
+                            @if(!empty($maps['is_in_mobile']))
+                                <span class="badge bg-success-subtle text-success rounded-pill px-2 py-1">
+                                    <i class="fa-solid fa-mobile-screen-button me-1"></i>IN Mobile Verified
+                                </span>
+                            @endif
+                        </div>
+                        <div class="small text-muted">
+                            <i class="fa-solid fa-tag me-1"></i>{{ $lead->category ?? 'General Business' }}
+                            @if($lead->address)
+                                &bull; <i class="fa-solid fa-location-dot me-1 text-danger"></i>{{ Str::limit($lead->address, 65) }}
+                            @endif
+                        </div>
+                    </div>
+                </div>
+
+                @if($rating > 0)
+                    <div class="profile-rating-pill">
+                        <span>
+                            @for($i = 1; $i <= 5; $i++)
+                                @if($i <= $fullStars)
+                                    <i class="fa-solid fa-star text-warning"></i>
+                                @elseif($i === $fullStars + 1 && $hasHalf)
+                                    <i class="fa-solid fa-star-half-stroke text-warning"></i>
+                                @else
+                                    <i class="fa-regular fa-star text-warning"></i>
+                                @endif
+                            @endfor
+                        </span>
+                        <span>{{ number_format($rating, 1) }}</span>
+                        <span class="text-muted fw-semibold">({{ number_format($lead->review_count) }} reviews)</span>
+                    </div>
+                @endif
+            </div>
+
+            {{-- Quick Contact & Map Actions --}}
+            <div class="profile-quick-bar">
+                @if(!empty($maps['whatsapp_url']))
+                    <a href="{{ $maps['whatsapp_url'] }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-wa" style="border-radius: 9px;">
+                        <i class="fa-brands fa-whatsapp me-1"></i> WhatsApp Chat
+                    </a>
+                @endif
+                @if(!empty($maps['tel_href']))
+                    <a href="{{ $maps['tel_href'] }}" class="btn btn-sm btn-outline-primary" style="border-radius: 9px;">
+                        <i class="fa-solid fa-phone me-1"></i> Call {{ $lead->primary_phone }}
+                    </a>
+                @endif
+                @if($lead->primary_email)
+                    <a href="mailto:{{ $lead->primary_email }}" class="btn btn-sm btn-outline-secondary" style="border-radius: 9px;">
+                        <i class="fa-solid fa-envelope me-1"></i> Email
+                    </a>
+                @endif
+                @if(!empty($maps['safe_website']))
+                    <a href="{{ $maps['safe_website'] }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-info" style="border-radius: 9px;">
+                        <i class="fa-solid fa-globe me-1"></i> Visit Website
+                    </a>
+                @else
+                    <span class="btn btn-sm btn-light border text-danger disabled" style="border-radius: 9px; opacity: 1;">
+                        <i class="fa-solid fa-circle-exclamation me-1"></i> No Website (Pitch Opportunity)
+                    </span>
+                @endif
+                @if(!empty($maps['open_url']))
+                    <a href="{{ $maps['open_url'] }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-maps" style="border-radius: 9px;">
+                        <i class="fa-solid fa-map-location-dot me-1"></i> Open in Google Maps
+                    </a>
+                @endif
+                <form action="{{ route('admin.leads.analyze', $lead->id) }}" method="POST" class="ms-auto">
+                    @csrf
+                    <button type="submit" class="btn btn-sm btn-primary" style="background: var(--accent); border-color: var(--accent); border-radius: 9px;">
+                        <i class="fa-solid fa-bolt me-1"></i> Run Digital Audit
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
     <div class="row g-4">
 
-        {{-- Left Column: Business & Contact Information --}}
+        {{-- Left Column: Interactive Google Maps + Profile + Contacts + Socials --}}
         <div class="col-12 col-lg-5">
 
-            {{-- Core Profile Card --}}
+            {{-- Safe Google Maps Preview Card --}}
             <div class="admin-card mb-4">
                 <div class="admin-card-header">
-                    <h3><i class="fa-solid fa-building me-2 text-primary"></i>Business Profile</h3>
+                    <h3><i class="fa-solid fa-map-location-dot me-2 text-danger"></i>Google Maps Location</h3>
+                    @if(!empty($maps['is_trusted_src']))
+                        <span class="badge bg-success-subtle text-success small">
+                            <i class="fa-solid fa-shield-check me-1"></i>Verified Link
+                        </span>
+                    @endif
+                </div>
+                @if(!empty($maps['embed_url']))
+                    <iframe
+                        class="maps-embed-frame"
+                        src="{{ $maps['embed_url'] }}"
+                        loading="lazy"
+                        allowfullscreen
+                        referrerpolicy="no-referrer-when-downgrade"
+                        sandbox="allow-scripts allow-same-origin allow-popups"
+                        title="Google Maps location for {{ $lead->business_name }}">
+                    </iframe>
+                    <div class="maps-actions-strip">
+                        @if(!empty($maps['open_url']))
+                            <a href="{{ $maps['open_url'] }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-danger" style="border-radius: 8px;">
+                                <i class="fa-solid fa-arrow-up-right-from-square me-1"></i> Maps
+                            </a>
+                        @endif
+                        @if(!empty($maps['directions_url']))
+                            <a href="{{ $maps['directions_url'] }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-primary" style="border-radius: 8px;">
+                                <i class="fa-solid fa-route me-1"></i> Directions
+                            </a>
+                        @endif
+                        @if(!empty($maps['reviews_url']))
+                            <a href="{{ $maps['reviews_url'] }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-warning" style="border-radius: 8px;">
+                                <i class="fa-solid fa-star me-1"></i> Reviews
+                            </a>
+                        @endif
+                        @if(!empty($maps['open_url']))
+                            <button type="button" class="btn btn-sm btn-light border copy-btn" data-copy="{{ $maps['open_url'] }}" style="border-radius: 8px;">
+                                <i class="fa-regular fa-copy me-1"></i> Copy Link
+                            </button>
+                        @endif
+                        @if(!empty($maps['coord_str']))
+                            <button type="button" class="btn btn-sm btn-light border copy-btn" data-copy="{{ $maps['coord_str'] }}" style="border-radius: 8px;">
+                                <i class="fa-solid fa-crosshairs me-1"></i> {{ $maps['coord_str'] }}
+                            </button>
+                        @endif
+                    </div>
+                @else
+                    <div class="p-4 text-center text-muted small">
+                        <i class="fa-solid fa-map-pin fa-2x mb-2 opacity-50"></i>
+                        <div>No coordinates or address saved for this business yet.</div>
+                    </div>
+                @endif
+            </div>
+
+            {{-- Core Business Profile Card --}}
+            <div class="admin-card mb-4">
+                <div class="admin-card-header">
+                    <h3><i class="fa-solid fa-building me-2 text-primary"></i>Business Details</h3>
+                    <span class="badge bg-light text-secondary small">{{ $lead->provenance_source ?? 'extension_assisted' }}</span>
                 </div>
                 <div class="admin-card-body p-3">
-                    <ul class="list-group list-group-flush small">
-                        <li class="list-group-item d-flex justify-content-between px-0 py-2">
-                            <span class="text-muted">Website:</span>
-                            @if($lead->website)
-                                <a href="{{ $lead->website }}" target="_blank" class="text-primary text-decoration-none fw-semibold">
-                                    {{ $lead->website }} <i class="fa-solid fa-arrow-up-right-from-square ms-1"></i>
+                    <div class="profile-kv-row">
+                        <span class="k">Website</span>
+                        <span class="v">
+                            @if(!empty($maps['safe_website']))
+                                <a href="{{ $maps['safe_website'] }}" target="_blank" rel="noopener noreferrer" class="text-primary text-decoration-none">
+                                    {{ Str::limit($lead->normalized_domain ?: $maps['safe_website'], 32) }}
+                                    <i class="fa-solid fa-arrow-up-right-from-square ms-1 small"></i>
                                 </a>
                             @else
                                 <span class="badge bg-danger-subtle text-danger">None (Opportunity)</span>
                             @endif
-                        </li>
-                        <li class="list-group-item d-flex justify-content-between px-0 py-2">
-                            <span class="text-muted">Primary Phone:</span>
-                            <span class="fw-semibold">{{ $lead->primary_phone ?? 'N/A' }}</span>
-                        </li>
-                        <li class="list-group-item d-flex justify-content-between px-0 py-2">
-                            <span class="text-muted">Primary Email:</span>
-                            <span class="fw-semibold">{{ $lead->primary_email ?? 'N/A' }}</span>
-                        </li>
-                        <li class="list-group-item d-flex justify-content-between px-0 py-2">
-                            <span class="text-muted">Google Rating:</span>
-                            <span>
-                                @if($lead->rating > 0)
-                                    <span class="text-warning"><i class="fa-solid fa-star me-1"></i>{{ number_format($lead->rating, 1) }}</span>
-                                    <span class="text-muted">({{ $lead->review_count }} reviews)</span>
-                                @else
-                                    <span class="text-muted">No reviews recorded</span>
-                                @endif
-                            </span>
-                        </li>
-                        <li class="list-group-item d-flex justify-content-between px-0 py-2">
-                            <span class="text-muted">Google Place ID:</span>
-                            <span class="font-monospace small text-muted">{{ Str::limit($lead->google_place_id ?? 'N/A', 20) }}</span>
-                        </li>
-                        @if($lead->address)
-                        <li class="list-group-item px-0 py-2">
-                            <span class="text-muted d-block mb-1">Physical Address:</span>
-                            <div class="text-dark">{{ $lead->address }}</div>
-                        </li>
-                        @endif
-                    </ul>
+                        </span>
+                    </div>
+                    <div class="profile-kv-row">
+                        <span class="k">Primary Phone</span>
+                        <span class="v">
+                            @if($lead->primary_phone)
+                                {{ $lead->primary_phone }}
+                                <button type="button" class="profile-copy-btn copy-btn" data-copy="{{ $lead->primary_phone }}" title="Copy phone">
+                                    <i class="fa-regular fa-copy"></i>
+                                </button>
+                            @else
+                                <span class="text-muted fw-normal">N/A</span>
+                            @endif
+                        </span>
+                    </div>
+                    <div class="profile-kv-row">
+                        <span class="k">Primary Email</span>
+                        <span class="v">
+                            @if($lead->primary_email)
+                                <a href="mailto:{{ $lead->primary_email }}" class="text-decoration-none">{{ $lead->primary_email }}</a>
+                                <button type="button" class="profile-copy-btn copy-btn" data-copy="{{ $lead->primary_email }}" title="Copy email">
+                                    <i class="fa-regular fa-copy"></i>
+                                </button>
+                            @else
+                                <span class="text-muted fw-normal">N/A</span>
+                            @endif
+                        </span>
+                    </div>
+                    <div class="profile-kv-row">
+                        <span class="k">Address</span>
+                        <span class="v fw-normal">{{ $lead->address ?? 'Not recorded' }}</span>
+                    </div>
+                    <div class="profile-kv-row">
+                        <span class="k">Google Place ID</span>
+                        <span class="v font-monospace small text-muted fw-normal">
+                            {{ Str::limit($lead->google_place_id ?? 'N/A', 26) }}
+                            @if($lead->google_place_id)
+                                <button type="button" class="profile-copy-btn copy-btn" data-copy="{{ $lead->google_place_id }}" title="Copy Place ID">
+                                    <i class="fa-regular fa-copy"></i>
+                                </button>
+                            @endif
+                        </span>
+                    </div>
+                    @if($lead->google_cid)
+                    <div class="profile-kv-row">
+                        <span class="k">Google CID</span>
+                        <span class="v font-monospace small text-muted fw-normal">{{ $lead->google_cid }}</span>
+                    </div>
+                    @endif
+                    <div class="profile-kv-row">
+                        <span class="k">Captured</span>
+                        <span class="v fw-normal text-muted">{{ $lead->created_at->format('M d, Y h:i A') }}</span>
+                    </div>
                 </div>
             </div>
 
-            {{-- Verified Contact Channels --}}
+            {{-- Verified Contacts --}}
             <div class="admin-card mb-4">
                 <div class="admin-card-header">
                     <h3><i class="fa-solid fa-address-book me-2 text-primary"></i>Verified Contacts</h3>
@@ -107,17 +400,20 @@
                 </div>
                 <div class="admin-card-body p-3">
                     @forelse($lead->contacts as $contact)
-                    <div class="d-flex align-items-center justify-content-between py-2 border-bottom last-border-0">
-                        <div>
-                            <span class="badge bg-light text-dark text-uppercase me-2">{{ $contact->type }}</span>
-                            <span class="fw-semibold small">{{ $contact->value }}</span>
+                    <div class="d-flex align-items-center justify-content-between py-2 border-bottom">
+                        <div class="d-flex align-items-center gap-2 min-w-0">
+                            <span class="badge bg-light border text-dark text-uppercase">{{ $contact->type }}</span>
+                            <span class="fw-semibold small text-truncate">{{ $contact->value }}</span>
                         </div>
-                        <div>
+                        <div class="d-flex align-items-center gap-1 flex-shrink-0">
                             @if($contact->is_offline_valid)
                                 <span class="badge bg-success-subtle text-success small" title="Syntax format verified">
-                                    <i class="fa-solid fa-check me-1"></i>Format OK
+                                    <i class="fa-solid fa-check me-1"></i>OK
                                 </span>
                             @endif
+                            <button type="button" class="profile-copy-btn copy-btn" data-copy="{{ $contact->value }}" title="Copy">
+                                <i class="fa-regular fa-copy"></i>
+                            </button>
                         </div>
                     </div>
                     @empty
@@ -133,14 +429,17 @@
                 </div>
                 <div class="admin-card-body p-3">
                     @forelse($lead->socialProfiles as $sp)
-                    <div class="d-flex align-items-center justify-content-between py-2 border-bottom last-border-0">
-                        <div class="d-flex align-items-center gap-2">
-                            <span class="badge bg-light text-dark text-capitalize">{{ $sp->platform }}</span>
-                            <a href="{{ $sp->profile_url }}" target="_blank" class="small text-primary text-decoration-none">
-                                {{ Str::limit($sp->profile_url, 35) }}
-                            </a>
+                        @php $safeSocial = preg_match('/^https?:\/\//i', $sp->profile_url ?? '') ? $sp->profile_url : null; @endphp
+                        @if($safeSocial)
+                        <div class="d-flex align-items-center justify-content-between py-2 border-bottom">
+                            <div class="d-flex align-items-center gap-2 min-w-0">
+                                <span class="badge bg-light border text-dark text-capitalize">{{ $sp->platform }}</span>
+                                <a href="{{ $safeSocial }}" target="_blank" rel="noopener noreferrer" class="small text-primary text-decoration-none text-truncate">
+                                    {{ Str::limit($safeSocial, 38) }}
+                                </a>
+                            </div>
                         </div>
-                    </div>
+                        @endif
                     @empty
                     <div class="text-center text-muted py-3 small">No connected social profiles detected.</div>
                     @endforelse
@@ -164,25 +463,24 @@
                 <div class="admin-card-body p-4">
                     @if($analysis)
                         <div class="row g-3 mb-4">
-                            <div class="col-6 col-md-3 text-center p-2 rounded bg-light">
+                            <div class="col-6 col-md-3 text-center p-2 rounded bg-light border">
                                 <div class="text-muted small mb-1">Web Need</div>
                                 <div class="h5 mb-0 fw-bold text-danger">{{ $analysis->web_score }}%</div>
                             </div>
-                            <div class="col-6 col-md-3 text-center p-2 rounded bg-light">
+                            <div class="col-6 col-md-3 text-center p-2 rounded bg-light border">
                                 <div class="text-muted small mb-1">Mobile App Fit</div>
                                 <div class="h5 mb-0 fw-bold text-primary">{{ $analysis->mobile_score }}%</div>
                             </div>
-                            <div class="col-6 col-md-3 text-center p-2 rounded bg-light">
+                            <div class="col-6 col-md-3 text-center p-2 rounded bg-light border">
                                 <div class="text-muted small mb-1">SEO Need</div>
                                 <div class="h5 mb-0 fw-bold text-warning-emphasis">{{ $analysis->seo_score }}%</div>
                             </div>
-                            <div class="col-6 col-md-3 text-center p-2 rounded bg-light">
+                            <div class="col-6 col-md-3 text-center p-2 rounded bg-light border">
                                 <div class="text-muted small mb-1">Brand Need</div>
                                 <div class="h5 mb-0 fw-bold text-info">{{ $analysis->reputation_score }}%</div>
                             </div>
                         </div>
 
-                        {{-- Executive Summary --}}
                         @if($analysis->executive_summary)
                         <div class="alert alert-light border small text-dark mb-4">
                             <strong><i class="fa-solid fa-lightbulb text-warning me-1"></i>Assessment:</strong>
@@ -190,7 +488,6 @@
                         </div>
                         @endif
 
-                        {{-- Identified Deficits --}}
                         <h6 class="fw-bold text-dark small text-uppercase mb-2">Identified Deficiencies</h6>
                         <div class="mb-4">
                             @forelse($analysis->identified_gaps ?? [] as $gap)
@@ -208,7 +505,6 @@
                             @endforelse
                         </div>
 
-                        {{-- Recommended Catalog Services --}}
                         <h6 class="fw-bold text-dark small text-uppercase mb-2">Recommended Catalog Services</h6>
                         <div>
                             @forelse($analysis->recommended_services ?? [] as $rec)
@@ -230,21 +526,19 @@
                         <div class="text-center py-4">
                             <i class="fa-solid fa-chart-line fa-3x text-muted opacity-50 mb-3"></i>
                             <h6>Audit Pending</h6>
-                            <p class="text-muted small mb-3">Click the "Run Digital Audit" button above to evaluate this business's digital gaps and recommend catalog services.</p>
+                            <p class="text-muted small mb-3">Click "Run Digital Audit" to evaluate this business's digital gaps and recommend catalog services.</p>
                         </div>
                     @endif
                 </div>
             </div>
 
-            {{-- Proposals & Human Approval Gate (Rules 13 & 14) --}}
+            {{-- Proposals & Human Approval Gate --}}
             <div class="admin-card mb-4">
                 <div class="admin-card-header">
                     <h3><i class="fa-solid fa-file-invoice-dollar me-2 text-primary"></i>Client Proposals &amp; Quotations</h3>
                     <span class="badge bg-secondary-subtle text-secondary">{{ $lead->proposals->count() }} drafts</span>
                 </div>
                 <div class="admin-card-body p-4">
-
-                    {{-- Existing Proposals List --}}
                     @forelse($lead->proposals as $proposal)
                     <div class="border rounded p-3 mb-3 bg-white">
                         <div class="d-flex align-items-center justify-content-between mb-2">
@@ -261,7 +555,6 @@
                             </div>
                         </div>
 
-                        {{-- Line Items --}}
                         <div class="small bg-light p-2 rounded mb-2">
                             @foreach($proposal->items as $pItem)
                             <div class="d-flex justify-content-between py-1">
@@ -275,7 +568,6 @@
                             </div>
                         </div>
 
-                        {{-- Human Approval Gatekeeper Action (Rule 14) --}}
                         <div class="d-flex align-items-center justify-content-between mt-2 pt-2 border-top">
                             <span class="small text-muted">
                                 @if($proposal->approved_at)
@@ -305,7 +597,6 @@
                     <div class="text-center text-muted py-3 small mb-3">No proposal created for this prospect yet.</div>
                     @endforelse
 
-                    {{-- Create / Customize Proposal Form (Rule 13) --}}
                     <div class="border-top pt-3">
                         <h6 class="fw-bold text-dark small text-uppercase mb-3"><i class="fa-solid fa-plus-circle me-1 text-primary"></i>Draft New Quotation</h6>
                         <form action="{{ route('admin.leads.proposals.store', $lead->id) }}" method="POST">
@@ -326,7 +617,7 @@
 
                             <div class="row g-2 mb-2">
                                 <div class="col-12 col-md-6">
-                                    <label class="form-label small text-muted mb-1">Select Catalog Service (Rule 13)</label>
+                                    <label class="form-label small text-muted mb-1">Select Catalog Service</label>
                                     <select name="service_id" class="form-select form-select-sm" required>
                                         @foreach($services as $s)
                                             <option value="{{ $s->id }}">{{ $s->title }}</option>
@@ -364,7 +655,6 @@
                             </button>
                         </form>
                     </div>
-
                 </div>
             </div>
 
@@ -374,3 +664,21 @@
 
 </div>
 @endsection
+
+@push('scripts')
+<script>
+    document.querySelectorAll('.copy-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            const text = btn.getAttribute('data-copy');
+            if (!text || !navigator.clipboard) return;
+            navigator.clipboard.writeText(text).then(function () {
+                const icon = btn.querySelector('i');
+                if (!icon) return;
+                const prev = icon.className;
+                icon.className = 'fa-solid fa-check text-success';
+                setTimeout(function () { icon.className = prev; }, 1500);
+            });
+        });
+    });
+</script>
+@endpush
