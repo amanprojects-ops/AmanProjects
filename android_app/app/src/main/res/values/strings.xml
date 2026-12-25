@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">AmanProjects CRM</string>
+    <string name="setup_title">Server Configuration</string>
+    <string name="setup_subtitle">Connect the Android app to your live domain or local XAMPP server.</string>
+</resources>
