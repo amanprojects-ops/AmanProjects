@@ -8,6 +8,7 @@ use App\Models\Plan;
 use App\Models\Proposal;
 use App\Models\Service;
 use App\Models\Setting;
+use App\Models\User;
 use App\Services\OpportunityAnalysisEngine;
 use App\Services\ProposalGenerator;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -83,12 +84,29 @@ class LeadAdminController extends Controller
      */
     public function index(Request $request): View
     {
+        $currentUser = $request->user();
+        $canViewAllLeads = $currentUser && ($currentUser->isAdmin() || $currentUser->hasPermission('leads.view_all'));
+        $canAssignLeads = $currentUser && ($currentUser->isAdmin() || $currentUser->hasPermission('leads.assign'));
+        $canDeleteLeads = $currentUser && ($currentUser->isAdmin() || $currentUser->hasPermission('leads.delete'));
+
         $hasCallSchedulesTable = Schema::hasTable('lead_call_schedules');
-        $withRelations = ['latestAnalysis', 'proposals', 'contacts', 'socialProfiles'];
+        $withRelations = ['latestAnalysis', 'proposals', 'contacts', 'socialProfiles', 'assignedUser:id,name'];
         if ($hasCallSchedulesTable) {
             $withRelations[] = 'nextCallSchedule';
         }
         $query = Lead::with($withRelations)->active();
+
+        if (!$canViewAllLeads && $currentUser) {
+            $query->where('assigned_user_id', $currentUser->id);
+        }
+
+        if ($canViewAllLeads && $request->filled('assigned_to')) {
+            if ($request->assigned_to === 'unassigned') {
+                $query->whereNull('assigned_user_id');
+            } else {
+                $query->where('assigned_user_id', (int) $request->assigned_to);
+            }
+        }
 
         // Quick smart group pills
         $quickGroup = $request->get('quick_group', 'all');
@@ -278,7 +296,21 @@ class LeadAdminController extends Controller
             ->orderBy('category')
             ->pluck('category');
 
-        return view('admin.leads.index', compact('leads', 'stats', 'groupCounts', 'categories', 'quickGroup'));
+        $teamMembers = $canViewAllLeads
+            ? User::with('roles')->orderBy('name')->get(['id', 'name', 'email'])
+            : collect();
+
+        return view('admin.leads.index', compact(
+            'leads',
+            'stats',
+            'groupCounts',
+            'categories',
+            'quickGroup',
+            'teamMembers',
+            'canViewAllLeads',
+            'canAssignLeads',
+            'canDeleteLeads'
+        ));
     }
 
     /**
@@ -407,6 +439,13 @@ class LeadAdminController extends Controller
             $withShow[] = 'callSchedules';
         }
         $lead = Lead::with($withShow)->findOrFail($id);
+
+        $currentUser = request()->user();
+        if ($currentUser && !$currentUser->isAdmin() && !$currentUser->hasPermission('leads.view_all')) {
+            if ((int) $lead->assigned_user_id !== (int) $currentUser->id) {
+                abort(403, 'You can only view leads assigned to you.');
+            }
+        }
 
         $services = Service::active()->get();
         $plans = Plan::all();
@@ -651,6 +690,11 @@ class LeadAdminController extends Controller
      */
     public function destroy(Request $request, int $id): RedirectResponse
     {
+        $actor = $request->user();
+        if ($actor && !$actor->isAdmin() && !$actor->hasPermission('leads.delete')) {
+            abort(403, 'You do not have permission to delete leads.');
+        }
+
         $lead = Lead::withTrashed()->findOrFail($id);
         $isPermanent = $request->input('delete_mode') === 'permanent' || $request->boolean('permanent');
 
@@ -673,6 +717,11 @@ class LeadAdminController extends Controller
      */
     public function bulkDestroy(Request $request): RedirectResponse
     {
+        $actor = $request->user();
+        if ($actor && !$actor->isAdmin() && !$actor->hasPermission('leads.delete')) {
+            abort(403, 'You do not have permission to delete leads.');
+        }
+
         $validated = $request->validate([
             'lead_ids'    => 'required|array|min:1|max:200',
             'lead_ids.*'  => 'integer|distinct',
@@ -702,5 +751,33 @@ class LeadAdminController extends Controller
 
         return redirect()->route('admin.leads.index')
             ->with('success', "{$affected} lead(s) {$verb} successfully.");
+    }
+
+    /**
+     * Bulk assign selected leads to a team staff member (or unassign)
+     */
+    public function bulkAssign(Request $request): RedirectResponse
+    {
+        $actor = $request->user();
+        if ($actor && !$actor->isAdmin() && !$actor->hasPermission('leads.assign')) {
+            abort(403, 'You do not have permission to assign leads.');
+        }
+
+        $validated = $request->validate([
+            'lead_ids'         => 'required|array|min:1|max:200',
+            'lead_ids.*'       => 'integer|distinct',
+            'assigned_user_id' => 'nullable|exists:users,id',
+        ]);
+
+        $assigneeId = $validated['assigned_user_id'] ?? null;
+        $updated = Lead::whereIn('id', $validated['lead_ids'])
+            ->update(['assigned_user_id' => $assigneeId]);
+
+        if ($assigneeId) {
+            $assigneeName = User::find($assigneeId)?->name ?? 'Staff';
+            return back()->with('success', "{$updated} lead(s) assigned to {$assigneeName}.");
+        }
+
+        return back()->with('success', "{$updated} lead(s) unassigned.");
     }
 }
