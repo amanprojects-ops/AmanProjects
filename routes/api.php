@@ -17,6 +17,16 @@ use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
 
+    // Public Connectivity Check (used by Android App & Chrome Extension)
+    Route::get('/ping', function () {
+        return response()->json([
+            'status'      => 'success',
+            'app'         => config('app.name', 'AmanProjects'),
+            'api_version' => 'v1',
+            'timestamp'   => now()->toIso8601String(),
+        ]);
+    });
+
     // Public Authentication Endpoint (throttled)
     Route::post('/auth/token', [AuthController::class, 'token'])
         ->middleware('throttle:5,1');
