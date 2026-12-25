@@ -675,6 +675,19 @@
                         </select>
                     </div>
 
+                    @if(!empty($canViewAllLeads) && $teamMembers->isNotEmpty())
+                    <div class="leads-field">
+                        <label for="f-assigned">Assigned To</label>
+                        <select id="f-assigned" name="assigned_to" class="leads-select">
+                            <option value="">All Team</option>
+                            <option value="unassigned" {{ request('assigned_to') === 'unassigned' ? 'selected' : '' }}>Unassigned</option>
+                            @foreach($teamMembers as $tm)
+                                <option value="{{ $tm->id }}" {{ (string) request('assigned_to') === (string) $tm->id ? 'selected' : '' }}>{{ $tm->name }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    @endif
+
                     <div class="leads-field">
                         <label for="f-rating">Min Rating</label>
                         <select id="f-rating" name="rating_min" class="leads-select">
@@ -740,22 +753,43 @@
             </span>
         </div>
 
-        <form id="bulkDeleteForm" method="POST" action="{{ route('admin.leads.bulk-destroy') }}" class="d-flex align-items-center gap-2 flex-wrap">
-            @csrf
-            @method('DELETE')
-            <input type="hidden" name="delete_mode" id="bulkDeleteMode" value="archive" />
-            <div id="bulkHiddenInputs"></div>
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+            @if(!empty($canAssignLeads) && $teamMembers->isNotEmpty())
+                <form id="bulkAssignForm" method="POST" action="{{ route('admin.leads.bulk-assign') }}" class="d-flex align-items-center gap-1 flex-wrap">
+                    @csrf
+                    <div id="bulkAssignHiddenInputs"></div>
+                    <select name="assigned_user_id" id="bulkAssignUser" class="form-select form-select-sm" style="width: auto; min-width: 150px; border-radius: 8px;">
+                        <option value="">Unassign</option>
+                        @foreach($teamMembers as $tm)
+                            <option value="{{ $tm->id }}">{{ $tm->name }}</option>
+                        @endforeach
+                    </select>
+                    <button type="button" id="bulkAssignBtn" class="btn btn-sm btn-outline-primary" style="border-radius: 8px;" disabled>
+                        <i class="fa-solid fa-user-check me-1"></i> Assign
+                    </button>
+                </form>
+            @endif
 
-            <button type="button" id="bulkArchiveBtn" class="btn btn-sm btn-outline-warning" style="border-radius: 8px;" disabled>
-                <i class="fa-solid fa-box-archive me-1"></i> Archive Selected
-            </button>
-            <button type="button" id="bulkPermanentBtn" class="btn btn-sm btn-outline-danger" style="border-radius: 8px;" disabled>
-                <i class="fa-solid fa-trash-can me-1"></i> Delete Permanently
-            </button>
+            @if(!empty($canDeleteLeads))
+                <form id="bulkDeleteForm" method="POST" action="{{ route('admin.leads.bulk-destroy') }}" class="d-flex align-items-center gap-2 flex-wrap">
+                    @csrf
+                    @method('DELETE')
+                    <input type="hidden" name="delete_mode" id="bulkDeleteMode" value="archive" />
+                    <div id="bulkHiddenInputs"></div>
+
+                    <button type="button" id="bulkArchiveBtn" class="btn btn-sm btn-outline-warning" style="border-radius: 8px;" disabled>
+                        <i class="fa-solid fa-box-archive me-1"></i> Archive Selected
+                    </button>
+                    <button type="button" id="bulkPermanentBtn" class="btn btn-sm btn-outline-danger" style="border-radius: 8px;" disabled>
+                        <i class="fa-solid fa-trash-can me-1"></i> Delete Permanently
+                    </button>
+                </form>
+            @endif
+
             <button type="button" id="bulkClearBtn" class="btn btn-sm btn-light border" style="border-radius: 8px; display: none;">
                 Clear
             </button>
-        </form>
+        </div>
     </div>
 
     {{-- Collapsible Lead Cards --}}
@@ -832,6 +866,12 @@
                                     {{ $ncs->is_overdue ? 'Overdue: ' : 'Call: ' }}{{ $ncs->scheduled_at->format('M d, h:i A') }}
                                 </span>
                             @endif
+
+                            @if($lead->relationLoaded('assignedUser') && $lead->assignedUser)
+                                <span class="lead-chip neutral">
+                                    <i class="fa-solid fa-user-tie"></i>{{ $lead->assignedUser->name }}
+                                </span>
+                            @endif
                         </div>
                     </div>
 
@@ -855,13 +895,18 @@
                                 title="Schedule Call Follow-Up">
                             <i class="fa-regular fa-calendar-plus"></i>
                         </button>
-                        <form action="{{ route('admin.leads.destroy', $lead->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Archive {{ addslashes($lead->business_name) }}?');">
+                        @if(!empty($canDeleteLeads))
+                        <form action="{{ route('admin.leads.destroy', $lead->id) }}" method="POST" class="d-inline"
+                              data-confirm="Archive {{ $lead->business_name }}?"
+                              data-confirm-title="Archive Lead?"
+                              data-confirm-type="warning">
                             @csrf
                             @method('DELETE')
                             <button type="submit" class="lead-quick-btn del" title="Archive / Delete Lead">
                                 <i class="fa-solid fa-trash-can"></i>
                             </button>
                         </form>
+                        @endif
                         <button type="button" class="lead-chevron" title="Expand / Collapse" data-toggle-btn="1">
                             <i class="fa-solid fa-chevron-down"></i>
                         </button>
@@ -1025,7 +1070,11 @@
                                     <i class="fa-solid fa-bolt me-1"></i> {{ $analysis ? 'Re-Audit' : 'Audit' }}
                                 </button>
                             </form>
-                            <form action="{{ route('admin.leads.destroy', $lead->id) }}" method="POST" onsubmit="return confirm('Archive this lead (soft delete)?');">
+                            @if(!empty($canDeleteLeads))
+                            <form action="{{ route('admin.leads.destroy', $lead->id) }}" method="POST"
+                                  data-confirm="Archive this lead (soft delete)?"
+                                  data-confirm-title="Archive Lead?"
+                                  data-confirm-type="warning">
                                 @csrf
                                 @method('DELETE')
                                 <input type="hidden" name="delete_mode" value="archive" />
@@ -1033,7 +1082,10 @@
                                     <i class="fa-solid fa-box-archive me-1"></i> Archive
                                 </button>
                             </form>
-                            <form action="{{ route('admin.leads.destroy', $lead->id) }}" method="POST" onsubmit="return confirm('PERMANENTLY delete this lead and all its contacts/social links? This cannot be undone!');">
+                            <form action="{{ route('admin.leads.destroy', $lead->id) }}" method="POST"
+                                  data-confirm="PERMANENTLY delete this lead and all its contacts/social links? This cannot be undone!"
+                                  data-confirm-title="Delete Permanently?"
+                                  data-confirm-type="danger">
                                 @csrf
                                 @method('DELETE')
                                 <input type="hidden" name="delete_mode" value="permanent" />
@@ -1041,6 +1093,7 @@
                                     <i class="fa-solid fa-trash-can me-1"></i> Delete
                                 </button>
                             </form>
+                            @endif
                         </div>
                     </div>
                 </div>
@@ -1188,6 +1241,9 @@
         const bulkBar = document.getElementById('leadsBulkBar');
         const archiveBtn = document.getElementById('bulkArchiveBtn');
         const permBtn = document.getElementById('bulkPermanentBtn');
+        const assignBtn = document.getElementById('bulkAssignBtn');
+        const assignForm = document.getElementById('bulkAssignForm');
+        const assignHidden = document.getElementById('bulkAssignHiddenInputs');
         const clearBtn = document.getElementById('bulkClearBtn');
         const bulkForm = document.getElementById('bulkDeleteForm');
         const bulkModeInput = document.getElementById('bulkDeleteMode');
@@ -1201,6 +1257,7 @@
             if (bulkBar) bulkBar.classList.toggle('has-selection', n > 0);
             if (archiveBtn) archiveBtn.disabled = n === 0;
             if (permBtn) permBtn.disabled = n === 0;
+            if (assignBtn) assignBtn.disabled = n === 0;
             if (clearBtn) clearBtn.style.display = n > 0 ? 'inline-flex' : 'none';
 
             if (selectAllEl) {
@@ -1216,25 +1273,56 @@
 
         function submitBulk(mode) {
             const checked = itemBoxes.filter(function (cb) { return cb.checked; });
-            if (checked.length === 0) return;
+            if (checked.length === 0 || !bulkForm) return;
 
-            const msg = mode === 'permanent'
+            const isPerm = mode === 'permanent';
+            const text = isPerm
                 ? 'PERMANENTLY delete ' + checked.length + ' selected lead(s) and all their contacts/socials? This cannot be undone!'
                 : 'Archive ' + checked.length + ' selected lead(s)?';
 
-            if (!confirm(msg)) return;
-
-            bulkModeInput.value = mode;
-            hiddenInputs.innerHTML = '';
-            checked.forEach(function (cb) {
-                const inp = document.createElement('input');
-                inp.type = 'hidden';
-                inp.name = 'lead_ids[]';
-                inp.value = cb.value;
-                hiddenInputs.appendChild(inp);
+            window.AdminSwal.confirm({
+                title: isPerm ? 'Delete Permanently?' : 'Archive Selected Leads?',
+                text: text,
+                type: isPerm ? 'danger' : 'warning',
+                confirmText: isPerm ? 'Yes, Delete All' : 'Yes, Archive',
+            }).then(function (res) {
+                if (!res.isConfirmed) return;
+                bulkModeInput.value = mode;
+                hiddenInputs.innerHTML = '';
+                checked.forEach(function (cb) {
+                    const inp = document.createElement('input');
+                    inp.type = 'hidden';
+                    inp.name = 'lead_ids[]';
+                    inp.value = cb.value;
+                    hiddenInputs.appendChild(inp);
+                });
+                bulkForm.submit();
             });
-            bulkForm.submit();
         }
+
+        assignBtn?.addEventListener('click', function () {
+            const checked = itemBoxes.filter(function (cb) { return cb.checked; });
+            if (checked.length === 0 || !assignForm) return;
+            const sel = document.getElementById('bulkAssignUser');
+            const targetName = sel?.options[sel.selectedIndex]?.text || 'Unassigned';
+            window.AdminSwal.confirm({
+                title: 'Assign Leads?',
+                text: 'Assign ' + checked.length + ' selected lead(s) to ' + targetName + '?',
+                type: 'info',
+                confirmText: 'Yes, Assign',
+            }).then(function (res) {
+                if (!res.isConfirmed) return;
+                assignHidden.innerHTML = '';
+                checked.forEach(function (cb) {
+                    const inp = document.createElement('input');
+                    inp.type = 'hidden';
+                    inp.name = 'lead_ids[]';
+                    inp.value = cb.value;
+                    assignHidden.appendChild(inp);
+                });
+                assignForm.submit();
+            });
+        });
 
         selectAllEl?.addEventListener('change', function () {
             itemBoxes.forEach(function (cb) { cb.checked = selectAllEl.checked; });
