@@ -499,11 +499,27 @@
             {{-- Digital Opportunity Scorecard --}}
             @php $analysis = $lead->latestAnalysis; @endphp
             <div class="admin-card mb-4">
-                <div class="admin-card-header">
+                <div class="admin-card-header flex-wrap gap-2">
                     <h3><i class="fa-solid fa-gauge-high me-2 text-primary"></i>Digital Opportunity Scorecard</h3>
-                    @if($analysis)
-                        <span class="badge bg-primary px-3 py-1">Score: {{ $analysis->overall_score }}/100</span>
-                    @endif
+                    <div class="d-flex align-items-center flex-wrap gap-2">
+                        @if($analysis)
+                            <span class="badge bg-primary px-3 py-2">Score: {{ $analysis->overall_score }}/100</span>
+                            <a href="{{ route('admin.leads.audit.pdf', $lead->id) }}" target="_blank" rel="noopener"
+                               class="btn btn-sm btn-outline-secondary" style="border-radius: 8px;" title="Preview Audit PDF">
+                                <i class="fa-solid fa-eye me-1"></i> Preview PDF
+                            </a>
+                            <a href="{{ route('admin.leads.audit.pdf', ['id' => $lead->id, 'download' => 1]) }}"
+                               class="btn btn-sm btn-outline-danger" style="border-radius: 8px;" title="Download Audit PDF">
+                                <i class="fa-solid fa-file-pdf me-1"></i> Download PDF
+                            </a>
+                            <form action="{{ route('admin.leads.audit.save', $lead->id) }}" method="POST" class="d-inline">
+                                @csrf
+                                <button type="submit" class="btn btn-sm btn-outline-success" style="border-radius: 8px;" title="Save PDF copy to server">
+                                    <i class="fa-solid fa-floppy-disk me-1"></i> Save PDF
+                                </button>
+                            </form>
+                        @endif
+                    </div>
                 </div>
                 <div class="admin-card-body p-4">
                     @if($analysis)
@@ -594,6 +610,50 @@
                             <i class="fa-solid fa-chart-line fa-3x text-muted opacity-50 mb-3"></i>
                             <h6>Audit Pending</h6>
                             <p class="text-muted small mb-3">Click "Run Digital Audit" to evaluate this business's digital gaps and recommend catalog services.</p>
+                        </div>
+                    @endif
+
+                    {{-- Saved Audit PDF Copies --}}
+                    @if(!empty($savedAudits))
+                        <div class="border-top mt-4 pt-3">
+                            <div class="d-flex align-items-center justify-content-between mb-2">
+                                <h6 class="fw-bold text-dark small text-uppercase mb-0">
+                                    <i class="fa-solid fa-folder-open text-primary me-1"></i>Saved Audit PDFs
+                                </h6>
+                                <span class="badge bg-light text-secondary border">{{ count($savedAudits) }} saved</span>
+                            </div>
+                            <div class="d-flex flex-column gap-2">
+                                @foreach($savedAudits as $sf)
+                                    <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 p-2 rounded border bg-light small">
+                                        <div class="min-w-0">
+                                            <div class="fw-semibold text-dark text-truncate" title="{{ $sf['name'] }}">
+                                                <i class="fa-solid fa-file-pdf text-danger me-1"></i>{{ $sf['name'] }}
+                                            </div>
+                                            <div class="text-muted" style="font-size: 11px;">
+                                                {{ $sf['size_kb'] }} KB &bull; {{ \Carbon\Carbon::createFromTimestamp($sf['updated_at'])->format('M d, Y h:i A') }}
+                                            </div>
+                                        </div>
+                                        <div class="d-flex align-items-center gap-1 flex-shrink-0">
+                                            <a href="{{ route('admin.leads.audit.file.download', [$lead->id, $sf['name']]) }}"
+                                               target="_blank" rel="noopener" class="btn btn-sm btn-light border py-1 px-2" style="border-radius: 7px;" title="View PDF">
+                                                <i class="fa-solid fa-eye"></i>
+                                            </a>
+                                            <a href="{{ route('admin.leads.audit.file.download', [$lead->id, $sf['name'], 'download' => 1]) }}"
+                                               class="btn btn-sm btn-outline-primary py-1 px-2" style="border-radius: 7px;" title="Download PDF">
+                                                <i class="fa-solid fa-download"></i>
+                                            </a>
+                                            <form action="{{ route('admin.leads.audit.file.destroy', [$lead->id, $sf['name']]) }}" method="POST"
+                                                  onsubmit="return confirm('Delete this saved PDF copy?');">
+                                                @csrf
+                                                @method('DELETE')
+                                                <button type="submit" class="btn btn-sm btn-outline-danger py-1 px-2" style="border-radius: 7px;" title="Delete PDF">
+                                                    <i class="fa-solid fa-trash-can"></i>
+                                                </button>
+                                            </form>
+                                        </div>
+                                    </div>
+                                @endforeach
+                            </div>
                         </div>
                     @endif
                 </div>
