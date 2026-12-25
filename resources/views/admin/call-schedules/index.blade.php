@@ -367,7 +367,10 @@
                         <i class="fa-solid fa-pen"></i>
                     </button>
 
-                    <form action="{{ route('admin.call-schedules.destroy', $sched->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Delete this scheduled call?');">
+                    <form action="{{ route('admin.call-schedules.destroy', $sched->id) }}" method="POST" class="d-inline"
+                          data-confirm="Delete this scheduled call?"
+                          data-confirm-title="Delete Call Reminder?"
+                          data-confirm-type="danger">
                         @csrf @method('DELETE')
                         <button type="submit" class="btn btn-sm btn-outline-danger py-1 px-2" style="border-radius: 8px;" title="Delete">
                             <i class="fa-solid fa-trash-can"></i>
