@@ -30,6 +30,7 @@ For `POST /api/v1/leads/sync`, pass an `X-Idempotency-Key` UUID v4 header. Re-se
 
 | Method | Endpoint | Middleware / Limit | Purpose |
 |---|---|---|---|
+| `GET` | `/api/v1/ping` | Public | Lightweight health & connectivity check (Android app & Extension) |
 | `POST` | `/api/v1/auth/token` | Public, `throttle:5,1` | Issue Sanctum token (`leads:sync`, `leads:validate`, `leads:read`) |
 | `GET` | `/api/v1/auth/me` | `auth:sanctum` | Verify active token and inspect user/roles/permissions |
 | `POST` | `/api/v1/auth/revoke` | `auth:sanctum` | Revoke the current Bearer token |
@@ -384,3 +385,81 @@ Optional overrides: `title`, `currency` (`3` chars), `discount_amount`, `tax_amo
 
 ### 4.9 `POST /api/v1/leads/{id}/opt-out`
 Stores SHA-256 hashes of email/domain/phone in `lead_opt_outs`, scrubs PII (`primary_phone`, `primary_email`, `address`), deletes child contacts, and sets `is_opted_out = true` and `status = disqualified`.
+
+### 4.10 `GET /api/v1/ping` (Public Connectivity Check)
+Used by the Kotlin Android App (`SetupActivity` → `Test Website API Connection`) and external clients to verify live server reachability before authenticating.
+
+**Response `200 OK`:**
+```json
+{
+  "status": "success",
+  "app": "AmanProjects",
+  "api_version": "v1",
+  "timestamp": "2026-12-25T22:30:00+05:30"
+}
+```
+
+---
+
+## 5. Safe Sync, Idempotency & Retry Rules
+
+When integrating bulk lead sync from the Chrome Extension (`web_extention/js/apiClient.js`), Android App, or partner scripts:
+
+1. **Chunk Size:** Split batches into **50 leads per request** (server hard limit is `250`).
+2. **Idempotency Header:** Send a fresh UUID v4 `X-Idempotency-Key` per unique chunk attempt.
+3. **Server Replay Behavior:**
+   - `completed` + matching `payload_hash` → Returns cached `200 OK` JSON response.
+   - `completed` + different `payload_hash` → Returns `409 Conflict` (`IDEMPOTENCY_CONFLICT`).
+   - `processing` → Returns `409 Conflict` (`SYNC_IN_PROGRESS`).
+   - `failed` → Reuses the existing `sync_batches` record safely on retry (no `1062` duplicate key crash).
+4. **Client Retry Policy:** Only auto-retry transient gateway/network failures (`502`, `503`, `504`, timeout). **Never blindly auto-retry HTTP `500`** with the same key — surface the real error to the operator.
+5. **Deduplication:** Deduplicate leads by `google_place_id` and `contacts[]` by `(type, normalized_value)` before sending. Archived/soft-deleted leads with matching `google_place_id` are returned as `skipped_archived`.
+6. **Field Truncation Limits:** `business_name` (`255`), `category` (`100`), `website` (`255`), `primary_phone` (`50`), `primary_email` (`150`), `address` (`500`), `google_place_id` (`255`), `google_cid` (`100`), `provenance_url` (`500`).
+
+---
+
+## 6. Android App Integration (Kotlin — Common Centralized URLs)
+
+All website and API URLs in `android_app/` are centralized inside **one single file**:
+`android_app/app/src/main/java/com/amanprojects/crm/AppConfig.kt`
+
+```kotlin
+// Single source of truth for live & local development
+AppConfig.DEFAULT_BASE_URL       // https://amanprojects.com (from app/build.gradle.kts)
+AppConfig.EMULATOR_BASE_URL      // http://10.0.2.2/AmanProjects
+AppConfig.adminUrl(context)      // {baseUrl}/admin
+AppConfig.apiUrl(context, AppConfig.API_PING)        // {baseUrl}/api/v1/ping
+AppConfig.apiUrl(context, AppConfig.API_AUTH_TOKEN)  // {baseUrl}/api/v1/auth/token
+AppConfig.apiUrl(context, AppConfig.API_LEADS_SYNC)  // {baseUrl}/api/v1/leads/sync
+
+// Live connectivity test (call from background thread)
+val (ok, message) = AppConfig.pingServer("https://amanprojects.com")
+```
+
+### Android Native JS Bridge (`window.AndroidCRM`)
+Inside the Kotlin WebView, the Admin Panel automatically detects `window.AndroidCRM` to trigger native Android notifications for due call reminders:
+- `showToast(message)`
+- `showNotification(title, body, targetUrl)`
+- `shareText(title, text)`
+- `openExternal(url)`
+- `openServerSetup()`
+- `getAppVersion()`
+
+---
+
+## 7. Admin Session Endpoints (Call Reminders & Self-Hosted Web Push)
+
+Authenticated via Admin Panel session cookie + CSRF token (`routes/admin.php`):
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| `GET` | `/admin/call-schedules/due-reminders` | Poll overdue & due-soon calls (powers live toast + Android bridge) |
+| `POST` | `/admin/call-schedules/{id}/send-email` | Send immediate email reminder via Laravel Mail / SMTP |
+| `GET` | `/admin/notifications/push/vapid-key` | Return auto-generated public VAPID key (zero third-party API) |
+| `POST` | `/admin/notifications/push/subscribe` | Save browser PushSubscription into `push_subscriptions` |
+| `DELETE` | `/admin/notifications/push/unsubscribe` | Remove browser push subscription |
+| `POST` | `/admin/notifications/push/test` | Send test Web Push notification to current user |
+| `POST` | `/admin/leads/bulk-assign` | Bulk assign selected leads to a staff member (`leads.assign`) |
+| `DELETE` | `/admin/leads/bulk-delete` | Bulk archive or permanently delete leads (`leads.delete`) |
+| `GET` | `/admin/leads/{id}/audit/pdf?download=1` | Stream or download generated A4 Digital Audit PDF |
+| `POST` | `/admin/leads/{id}/audit/pdf/save` | Archive timestamped Audit PDF copy in private storage |
