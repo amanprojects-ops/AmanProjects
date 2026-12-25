@@ -40,8 +40,18 @@ class CallScheduleController extends Controller
             ]);
         }
 
+        $currentUser = $request->user();
+        $canViewAllCalls = $currentUser && ($currentUser->isAdmin() || $currentUser->hasPermission('calls.view_all'));
+
         $query = LeadCallSchedule::with(['lead', 'user'])
             ->whereHas('lead', fn ($q) => $q->whereNull('deleted_at'));
+
+        if (!$canViewAllCalls && $currentUser) {
+            $query->where(function ($sub) use ($currentUser) {
+                $sub->where('user_id', $currentUser->id)
+                    ->orWhereHas('lead', fn ($lq) => $lq->where('assigned_user_id', $currentUser->id));
+            });
+        }
 
         if ($selectedDate) {
             $query->whereDate('scheduled_date', $selectedDate);
@@ -104,9 +114,11 @@ class CallScheduleController extends Controller
             'completed_today' => LeadCallSchedule::where('status', 'completed')->whereDate('completed_at', today())->count(),
         ];
 
-        $leads = Lead::active()
-            ->orderBy('business_name')
-            ->get(['id', 'business_name', 'primary_phone']);
+        $leadsQuery = Lead::active()->orderBy('business_name');
+        if (!$canViewAllCalls && $currentUser) {
+            $leadsQuery->where('assigned_user_id', $currentUser->id);
+        }
+        $leads = $leadsQuery->get(['id', 'business_name', 'primary_phone']);
 
         return view('admin.call-schedules.index', compact(
             'tableReady',
@@ -260,13 +272,23 @@ class CallScheduleController extends Controller
             return response()->json(['reminders' => [], 'badge_count' => 0]);
         }
 
+        $currentUser = request()->user();
+        $canViewAllCalls = $currentUser && ($currentUser->isAdmin() || $currentUser->hasPermission('calls.view_all'));
+
         $now = now();
-        $pendingTodayOrOverdue = LeadCallSchedule::with('lead:id,business_name,primary_phone')
+        $dueQuery = LeadCallSchedule::with('lead:id,business_name,primary_phone,assigned_user_id')
             ->pending()
             ->whereHas('lead')
-            ->where('scheduled_at', '<=', $now->copy()->addHours(24))
-            ->orderBy('scheduled_at')
-            ->get();
+            ->where('scheduled_at', '<=', $now->copy()->addHours(24));
+
+        if (!$canViewAllCalls && $currentUser) {
+            $dueQuery->where(function ($sub) use ($currentUser) {
+                $sub->where('user_id', $currentUser->id)
+                    ->orWhereHas('lead', fn ($lq) => $lq->where('assigned_user_id', $currentUser->id));
+            });
+        }
+
+        $pendingTodayOrOverdue = $dueQuery->orderBy('scheduled_at')->get();
 
         $reminders = $pendingTodayOrOverdue
             ->filter(function (LeadCallSchedule $s) use ($now) {
