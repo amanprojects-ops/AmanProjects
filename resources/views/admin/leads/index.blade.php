@@ -336,6 +336,48 @@
     .lead-quick-btn:hover { background: #f1f5f9; color: #0f172a; border-color: #cbd5e1; }
     .lead-quick-btn.wa { background: #ecfdf5; border-color: #86efac; color: #16a34a; }
     .lead-quick-btn.wa:hover { background: #dcfce7; color: #15803d; }
+    .lead-quick-btn.del { background: #fef2f2; border-color: #fecaca; color: #dc2626; }
+    .lead-quick-btn.del:hover { background: #fee2e2; color: #b91c1c; }
+
+    /* ── Bulk Action Bar & Card Checkbox ── */
+    .leads-bulk-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 10px;
+        padding: 10px 16px;
+        margin-bottom: 12px;
+        background: #fff;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        transition: border-color 0.16s ease, background 0.16s ease;
+    }
+    .leads-bulk-bar.has-selection {
+        background: #eef2ff;
+        border-color: #818cf8;
+        box-shadow: 0 4px 14px rgba(79, 70, 229, 0.12);
+    }
+    .lead-select-wrap {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        padding: 4px;
+    }
+    .lead-checkbox {
+        width: 17px;
+        height: 17px;
+        accent-color: #4f46e5;
+        cursor: pointer;
+    }
+    .lead-card.is-selected {
+        border-color: #818cf8;
+        background: #fafbff;
+    }
+    .lead-card.is-selected .lead-card-header {
+        background: #eef2ff;
+    }
     .lead-chevron {
         width: 34px;
         height: 34px;
@@ -685,15 +727,35 @@
         </div>
     </div>
 
-    {{-- Leads Header Summary --}}
-    <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3 px-1">
-        <div class="small fw-semibold text-muted">
-            Showing <strong class="text-dark">{{ $leads->firstItem() ?? 0 }}–{{ $leads->lastItem() ?? 0 }}</strong>
-            of <strong class="text-dark">{{ $leads->total() }}</strong> leads
+    {{-- Bulk Selection & Delete Action Bar --}}
+    <div class="leads-bulk-bar" id="leadsBulkBar">
+        <div class="d-flex align-items-center gap-3 flex-wrap">
+            <label class="d-inline-flex align-items-center gap-2 mb-0 small fw-semibold text-dark" style="cursor: pointer;">
+                <input type="checkbox" id="selectAllLeads" class="lead-checkbox" />
+                <span>Select All on Page</span>
+            </label>
+            <span class="badge bg-light text-secondary border" id="selectedLeadsCount">0 selected</span>
+            <span class="small text-muted d-none d-md-inline">
+                Showing <strong class="text-dark">{{ $leads->firstItem() ?? 0 }}–{{ $leads->lastItem() ?? 0 }}</strong> of <strong class="text-dark">{{ $leads->total() }}</strong>
+            </span>
         </div>
-        <div class="small text-muted">
-            Click any card header to expand / collapse details
-        </div>
+
+        <form id="bulkDeleteForm" method="POST" action="{{ route('admin.leads.bulk-destroy') }}" class="d-flex align-items-center gap-2 flex-wrap">
+            @csrf
+            @method('DELETE')
+            <input type="hidden" name="delete_mode" id="bulkDeleteMode" value="archive" />
+            <div id="bulkHiddenInputs"></div>
+
+            <button type="button" id="bulkArchiveBtn" class="btn btn-sm btn-outline-warning" style="border-radius: 8px;" disabled>
+                <i class="fa-solid fa-box-archive me-1"></i> Archive Selected
+            </button>
+            <button type="button" id="bulkPermanentBtn" class="btn btn-sm btn-outline-danger" style="border-radius: 8px;" disabled>
+                <i class="fa-solid fa-trash-can me-1"></i> Delete Permanently
+            </button>
+            <button type="button" id="bulkClearBtn" class="btn btn-sm btn-light border" style="border-radius: 8px; display: none;">
+                Clear
+            </button>
+        </form>
     </div>
 
     {{-- Collapsible Lead Cards --}}
@@ -712,6 +774,9 @@
             <div class="lead-card {{ $accentClass }}" data-lead-id="{{ $lead->id }}">
                 {{-- Card Header (Always Visible) --}}
                 <div class="lead-card-header" role="button" tabindex="0" aria-expanded="false">
+                    <label class="lead-select-wrap mb-0" data-stop-toggle="1" title="Select lead">
+                        <input type="checkbox" class="lead-checkbox lead-item-checkbox" value="{{ $lead->id }}" aria-label="Select {{ $lead->business_name }}" />
+                    </label>
                     <div class="lead-avatar">{{ $initials }}</div>
 
                     <div class="lead-header-main">
@@ -773,9 +838,16 @@
                                 <i class="fa-solid fa-phone"></i>
                             </a>
                         @endif
-                        <a href="{{ route('admin.leads.show', $lead->id) }}" class="lead-quick-btn" title="Open Full Dossier">
-                            <i class="fa-solid fa-up-right-from-square"></i>
+                        <a href="{{ route('admin.leads.show', $lead->id) }}" class="lead-quick-btn" title="Open Google Maps Profile & Dossier">
+                            <i class="fa-solid fa-map-location-dot"></i>
                         </a>
+                        <form action="{{ route('admin.leads.destroy', $lead->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Archive {{ addslashes($lead->business_name) }}?');">
+                            @csrf
+                            @method('DELETE')
+                            <button type="submit" class="lead-quick-btn del" title="Archive / Delete Lead">
+                                <i class="fa-solid fa-trash-can"></i>
+                            </button>
+                        </form>
                         <button type="button" class="lead-chevron" title="Expand / Collapse" data-toggle-btn="1">
                             <i class="fa-solid fa-chevron-down"></i>
                         </button>
@@ -939,11 +1011,20 @@
                                     <i class="fa-solid fa-bolt me-1"></i> {{ $analysis ? 'Re-Audit' : 'Audit' }}
                                 </button>
                             </form>
-                            <form action="{{ route('admin.leads.destroy', $lead->id) }}" method="POST" onsubmit="return confirm('Archive this lead?');">
+                            <form action="{{ route('admin.leads.destroy', $lead->id) }}" method="POST" onsubmit="return confirm('Archive this lead (soft delete)?');">
                                 @csrf
                                 @method('DELETE')
-                                <button type="submit" class="btn btn-sm btn-outline-danger" style="border-radius: 8px;" title="Archive Lead">
-                                    <i class="fa-solid fa-trash"></i>
+                                <input type="hidden" name="delete_mode" value="archive" />
+                                <button type="submit" class="btn btn-sm btn-outline-warning" style="border-radius: 8px;" title="Archive Lead">
+                                    <i class="fa-solid fa-box-archive me-1"></i> Archive
+                                </button>
+                            </form>
+                            <form action="{{ route('admin.leads.destroy', $lead->id) }}" method="POST" onsubmit="return confirm('PERMANENTLY delete this lead and all its contacts/social links? This cannot be undone!');">
+                                @csrf
+                                @method('DELETE')
+                                <input type="hidden" name="delete_mode" value="permanent" />
+                                <button type="submit" class="btn btn-sm btn-outline-danger" style="border-radius: 8px;" title="Delete Permanently">
+                                    <i class="fa-solid fa-trash-can me-1"></i> Delete
                                 </button>
                             </form>
                         </div>
@@ -1022,6 +1103,79 @@
                 });
             });
         });
+
+        // ── Bulk Select & Safe Bulk Delete ──
+        const selectAllEl = document.getElementById('selectAllLeads');
+        const itemBoxes = Array.from(document.querySelectorAll('.lead-item-checkbox'));
+        const countBadge = document.getElementById('selectedLeadsCount');
+        const bulkBar = document.getElementById('leadsBulkBar');
+        const archiveBtn = document.getElementById('bulkArchiveBtn');
+        const permBtn = document.getElementById('bulkPermanentBtn');
+        const clearBtn = document.getElementById('bulkClearBtn');
+        const bulkForm = document.getElementById('bulkDeleteForm');
+        const bulkModeInput = document.getElementById('bulkDeleteMode');
+        const hiddenInputs = document.getElementById('bulkHiddenInputs');
+
+        function syncBulkUI() {
+            const checked = itemBoxes.filter(function (cb) { return cb.checked; });
+            const n = checked.length;
+
+            if (countBadge) countBadge.textContent = n + ' selected';
+            if (bulkBar) bulkBar.classList.toggle('has-selection', n > 0);
+            if (archiveBtn) archiveBtn.disabled = n === 0;
+            if (permBtn) permBtn.disabled = n === 0;
+            if (clearBtn) clearBtn.style.display = n > 0 ? 'inline-flex' : 'none';
+
+            if (selectAllEl) {
+                selectAllEl.checked = itemBoxes.length > 0 && n === itemBoxes.length;
+                selectAllEl.indeterminate = n > 0 && n < itemBoxes.length;
+            }
+
+            itemBoxes.forEach(function (cb) {
+                const card = cb.closest('.lead-card');
+                if (card) card.classList.toggle('is-selected', cb.checked);
+            });
+        }
+
+        function submitBulk(mode) {
+            const checked = itemBoxes.filter(function (cb) { return cb.checked; });
+            if (checked.length === 0) return;
+
+            const msg = mode === 'permanent'
+                ? 'PERMANENTLY delete ' + checked.length + ' selected lead(s) and all their contacts/socials? This cannot be undone!'
+                : 'Archive ' + checked.length + ' selected lead(s)?';
+
+            if (!confirm(msg)) return;
+
+            bulkModeInput.value = mode;
+            hiddenInputs.innerHTML = '';
+            checked.forEach(function (cb) {
+                const inp = document.createElement('input');
+                inp.type = 'hidden';
+                inp.name = 'lead_ids[]';
+                inp.value = cb.value;
+                hiddenInputs.appendChild(inp);
+            });
+            bulkForm.submit();
+        }
+
+        selectAllEl?.addEventListener('change', function () {
+            itemBoxes.forEach(function (cb) { cb.checked = selectAllEl.checked; });
+            syncBulkUI();
+        });
+
+        itemBoxes.forEach(function (cb) {
+            cb.addEventListener('change', syncBulkUI);
+        });
+
+        archiveBtn?.addEventListener('click', function () { submitBulk('archive'); });
+        permBtn?.addEventListener('click', function () { submitBulk('permanent'); });
+        clearBtn?.addEventListener('click', function () {
+            itemBoxes.forEach(function (cb) { cb.checked = false; });
+            syncBulkUI();
+        });
+
+        syncBulkUI();
     })();
 </script>
 @endpush
