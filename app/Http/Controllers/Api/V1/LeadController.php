@@ -15,8 +15,10 @@ use App\Services\OpportunityAnalysisEngine;
 use App\Services\ProposalGenerator;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Database\UniqueConstraintViolationException;
 
 class LeadController extends Controller
 {
@@ -37,24 +39,76 @@ class LeadController extends Controller
         $user = $request->user();
 
         // 1. Check existing batch by Idempotency Key (Rule 6)
+        $meta = $payload['batch_metadata'] ?? [];
         $existingBatch = SyncBatch::where('idempotency_key', $idempotencyKey)->first();
+        $batch = null;
+
         if ($existingBatch) {
-            if ($existingBatch->payload_hash === $payloadHash && !empty($existingBatch->response_cache)) {
-                return response()->json($existingBatch->response_cache);
+            if ($existingBatch->status === 'completed' && !empty($existingBatch->response_cache)) {
+                if ($existingBatch->payload_hash === $payloadHash) {
+                    return response()->json($existingBatch->response_cache);
+                }
+
+                return response()->json([
+                    'status'     => 'error',
+                    'error_code' => 'IDEMPOTENCY_CONFLICT',
+                    'message'    => 'This X-Idempotency-Key was already completed with a different payload.',
+                ], 409);
+            }
+
+            if ($existingBatch->status === 'processing') {
+                return response()->json([
+                    'status'     => 'error',
+                    'error_code' => 'SYNC_IN_PROGRESS',
+                    'message'    => 'A sync batch with this X-Idempotency-Key is currently processing. Please retry shortly.',
+                ], 409);
+            }
+
+            // Previous attempt failed before completing — safely reuse the existing batch record
+            $existingBatch->update([
+                'user_id'          => $user?->id,
+                'payload_hash'     => $payloadHash,
+                'client_name'      => $meta['client_name'] ?? 'LeadHarvest',
+                'client_version'   => $meta['client_version'] ?? '1.9.1',
+                'total_records'    => count($payload['leads']),
+                'inserted_records' => 0,
+                'updated_records'  => 0,
+                'skipped_records'  => 0,
+                'failed_records'   => 0,
+                'status'           => 'processing',
+                'response_cache'   => null,
+            ]);
+            $batch = $existingBatch;
+        } else {
+            // 2. Initialize Sync Batch (guard against concurrent duplicate key race)
+            try {
+                $batch = SyncBatch::create([
+                    'user_id'         => $user?->id,
+                    'idempotency_key' => $idempotencyKey,
+                    'payload_hash'    => $payloadHash,
+                    'client_name'     => $meta['client_name'] ?? 'LeadHarvest',
+                    'client_version'  => $meta['client_version'] ?? '1.9.1',
+                    'total_records'   => count($payload['leads']),
+                    'status'          => 'processing',
+                ]);
+            } catch (UniqueConstraintViolationException $e) {
+                return response()->json([
+                    'status'     => 'error',
+                    'error_code' => 'SYNC_IN_PROGRESS',
+                    'message'    => 'Duplicate sync request detected for this X-Idempotency-Key. Please retry with a new key.',
+                ], 409);
             }
         }
 
-        // 2. Initialize Sync Batch
-        $meta = $payload['batch_metadata'] ?? [];
-        $batch = SyncBatch::create([
-            'user_id'         => $user?->id,
-            'idempotency_key' => $idempotencyKey,
-            'payload_hash'    => $payloadHash,
-            'client_name'     => $meta['client_name'] ?? 'LeadHarvest',
-            'client_version'  => $meta['client_version'] ?? '1.9.1',
-            'total_records'   => count($payload['leads']),
-            'status'          => 'processing',
-        ]);
+        // Safely parse ISO8601 captured_at into Carbon for MySQL strict mode
+        $capturedAt = now();
+        if (!empty($meta['captured_at'])) {
+            try {
+                $capturedAt = Carbon::parse($meta['captured_at']);
+            } catch (\Throwable $e) {
+                $capturedAt = now();
+            }
+        }
 
         $inserted = 0;
         $updated = 0;
@@ -88,10 +142,20 @@ class LeadController extends Controller
                     continue;
                 }
 
-                // Deduplication query: Check by place_id OR (normalized_domain + phone)
+                // Deduplication query (include soft-deleted leads so UNIQUE google_place_id never fails)
                 $existingLead = null;
                 if (!empty($placeId)) {
-                    $existingLead = Lead::where('google_place_id', $placeId)->first();
+                    $existingLead = Lead::withTrashed()->where('google_place_id', $placeId)->first();
+                }
+                if ($existingLead && $existingLead->trashed()) {
+                    $skipped++;
+                    $results[] = [
+                        'lead_id'       => $existingLead->id,
+                        'business_name' => $businessName,
+                        'action'        => 'skipped_archived',
+                        'message'       => 'Lead was previously archived in admin panel.',
+                    ];
+                    continue;
                 }
                 if (!$existingLead && !empty($domain) && !empty($phone)) {
                     $cleanPhone = preg_replace('/[^\d+]/', '', $phone);
@@ -174,7 +238,7 @@ class LeadController extends Controller
                     'review_count'      => $item['review_count'] ?? 0,
                     'provenance_source' => $item['provenance_source'] ?? 'extension_assisted',
                     'provenance_url'    => $item['provenance_url'] ?? null,
-                    'captured_at'       => $meta['captured_at'] ?? now(),
+                    'captured_at'       => $capturedAt,
                     'assigned_user_id'  => $user?->id,
                 ]);
 
