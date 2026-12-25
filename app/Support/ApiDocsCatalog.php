@@ -483,11 +483,31 @@ PY,
     }
 
     /**
-     * All 11 API v1 endpoints mapped directly to routes/api.php.
+     * All 12 API v1 endpoints mapped directly to routes/api.php.
      */
     public static function endpoints(): array
     {
         $items = [
+            [
+                'id'          => 'health-ping',
+                'group'       => 'Authentication & Session',
+                'method'      => 'GET',
+                'path'        => '/ping',
+                'auth'        => 'Public',
+                'rate_limit'  => 'Standard',
+                'summary'     => 'Public health & connectivity check used by the Kotlin Android App and Chrome Extension before login.',
+                'headers'     => ['Accept' => 'application/json'],
+                'query'       => [],
+                'rules'       => [],
+                'payload'     => null,
+                'response_code' => 200,
+                'response'      => [
+                    'status'      => 'success',
+                    'app'         => 'AmanProjects',
+                    'api_version' => 'v1',
+                    'timestamp'   => '2026-12-25T22:30:00+05:30',
+                ],
+            ],
             [
                 'id'          => 'auth-token',
                 'group'       => 'Authentication & Session',
