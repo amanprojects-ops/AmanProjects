@@ -14,14 +14,15 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:padding="@dimen/screen_padding">
+            android:padding="@dimen/screen_padding"
+            android:paddingBottom="24dp">
 
-            <!-- Welcome Hero Card -->
+            <!-- Executive Welcome Hero Banner -->
             <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                app:cardCornerRadius="@dimen/card_radius"
-                app:cardElevation="3dp">
+                app:cardCornerRadius="20dp"
+                app:cardElevation="4dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -30,23 +31,58 @@
                     android:orientation="vertical"
                     android:padding="18dp">
 
-                    <TextView
-                        android:id="@+id/tvWelcome"
-                        android:layout_width="wrap_content"
+                    <LinearLayout
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="Welcome back!"
-                        android:textColor="@color/white"
-                        android:textSize="@dimen/title_size"
-                        android:textStyle="bold" />
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
 
-                    <TextView
-                        android:id="@+id/tvSubtitle"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:text="Live CRM Overview &amp; Daily Follow-ups"
-                        android:textColor="#CBD5E1"
-                        android:textSize="13sp" />
+                        <ImageView
+                            android:layout_width="46dp"
+                            android:layout_height="46dp"
+                            android:contentDescription="AP Logo"
+                            android:src="@drawable/ap_logo" />
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="12dp"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:id="@+id/tvWelcome"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Hello, Admin!"
+                                android:textColor="@color/white"
+                                android:textSize="@dimen/title_size"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/tvSubtitle"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:ellipsize="end"
+                                android:maxLines="1"
+                                android:text="Super Admin · Live CRM Overview"
+                                android:textColor="#CBD5E1"
+                                android:textSize="12sp" />
+                        </LinearLayout>
+
+                        <TextView
+                            android:id="@+id/tvOnlineBadge"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:background="@drawable/bg_circle_emerald_soft"
+                            android:paddingHorizontal="9dp"
+                            android:paddingVertical="4dp"
+                            android:text="● LIVE"
+                            android:textColor="@color/status_success"
+                            android:textSize="10sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
 
                     <LinearLayout
                         android:layout_width="match_parent"
@@ -58,9 +94,11 @@
                             android:id="@+id/btnQuickLeads"
                             android:layout_width="0dp"
                             android:layout_height="40dp"
-                            android:layout_marginEnd="8dp"
+                            android:layout_marginEnd="6dp"
                             android:layout_weight="1"
-                            android:text="Open Leads"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:text="Leads"
                             android:textAllCaps="false"
                             android:textSize="12sp"
                             app:backgroundTint="@color/brand_primary"
@@ -71,8 +109,26 @@
                             style="@style/Widget.Material3.Button.OutlinedButton"
                             android:layout_width="0dp"
                             android:layout_height="40dp"
+                            android:layout_marginEnd="6dp"
                             android:layout_weight="1"
-                            android:text="Call Reminders"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:text="Calls"
+                            android:textAllCaps="false"
+                            android:textColor="@color/white"
+                            android:textSize="12sp"
+                            app:cornerRadius="10dp"
+                            app:strokeColor="#64748B" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnQuickServer"
+                            style="@style/Widget.Material3.Button.OutlinedButton"
+                            android:layout_width="0dp"
+                            android:layout_height="40dp"
+                            android:layout_weight="1"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:text="API Setup"
                             android:textAllCaps="false"
                             android:textColor="@color/white"
                             android:textSize="12sp"
@@ -82,16 +138,32 @@
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
-            <!-- KPI Grid Container populated dynamically (2 cols phone / 4 cols tablet) -->
-            <TextView
-                android:layout_width="wrap_content"
+            <!-- Section 1: CRM Pipeline KPIs -->
+            <LinearLayout
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
+                android:layout_marginTop="18dp"
                 android:layout_marginBottom="8dp"
-                android:text="Key Metrics"
-                android:textColor="@color/text_primary"
-                android:textSize="@dimen/section_title_size"
-                android:textStyle="bold" />
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="CRM Pipeline &amp; Call KPIs"
+                    android:textColor="@color/text_primary"
+                    android:textSize="@dimen/section_title_size"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tvKpiUpdated"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Real-time"
+                    android:textColor="@color/text_muted"
+                    android:textSize="11sp" />
+            </LinearLayout>
 
             <GridLayout
                 android:id="@+id/kpiGrid"
@@ -101,16 +173,53 @@
                 android:columnCount="2"
                 android:useDefaultMargins="false" />
 
-            <!-- Due & Overdue Call Reminders -->
+            <!-- Section 2: Features & Quick Modules (RBAC-Gated) -->
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
+                android:layout_marginTop="18dp"
                 android:layout_marginBottom="8dp"
-                android:text="Due &amp; Today Call Reminders"
+                android:text="Features &amp; Admin Modules"
                 android:textColor="@color/text_primary"
                 android:textSize="@dimen/section_title_size"
                 android:textStyle="bold" />
+
+            <GridLayout
+                android:id="@+id/featuresGrid"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:alignmentMode="alignMargins"
+                android:columnCount="2"
+                android:useDefaultMargins="false" />
+
+            <!-- Section 3: Due & Overdue Call Reminders -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="18dp"
+                android:layout_marginBottom="8dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="Due &amp; Today Call Reminders"
+                    android:textColor="@color/text_primary"
+                    android:textSize="@dimen/section_title_size"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tvSeeAllCalls"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:padding="4dp"
+                    android:text="See all →"
+                    android:textColor="@color/brand_primary"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
 
             <LinearLayout
                 android:id="@+id/dueCallsContainer"
@@ -118,16 +227,72 @@
                 android:layout_height="wrap_content"
                 android:orientation="vertical" />
 
-            <!-- Recent Leads -->
+            <!-- Section 4: Active Services Showcase -->
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
+                android:layout_marginTop="18dp"
                 android:layout_marginBottom="8dp"
-                android:text="Recent Leads"
+                android:text="Active Services Catalog"
                 android:textColor="@color/text_primary"
                 android:textSize="@dimen/section_title_size"
                 android:textStyle="bold" />
+
+            <GridLayout
+                android:id="@+id/servicesGrid"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:alignmentMode="alignMargins"
+                android:columnCount="1"
+                android:useDefaultMargins="false" />
+
+            <!-- Section 5: Website & Portfolio Content Overview -->
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="18dp"
+                android:layout_marginBottom="8dp"
+                android:text="Portfolio &amp; CMS Content"
+                android:textColor="@color/text_primary"
+                android:textSize="@dimen/section_title_size"
+                android:textStyle="bold" />
+
+            <GridLayout
+                android:id="@+id/contentGrid"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:alignmentMode="alignMargins"
+                android:columnCount="2"
+                android:useDefaultMargins="false" />
+
+            <!-- Section 6: Recent Leads -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="18dp"
+                android:layout_marginBottom="8dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="Recent Leads"
+                    android:textColor="@color/text_primary"
+                    android:textSize="@dimen/section_title_size"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tvSeeAllLeads"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:padding="4dp"
+                    android:text="See all →"
+                    android:textColor="@color/brand_primary"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
 
             <LinearLayout
                 android:id="@+id/recentLeadsContainer"
@@ -135,13 +300,42 @@
                 android:layout_height="wrap_content"
                 android:orientation="vertical" />
 
-            <ProgressBar
-                android:id="@+id/progressBar"
-                android:layout_width="wrap_content"
+            <!-- Section 7: Recent Inquiries (RBAC-gated) -->
+            <LinearLayout
+                android:id="@+id/recentInquiriesHeader"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_gravity="center_horizontal"
-                android:layout_marginTop="24dp"
-                android:visibility="gone" />
+                android:layout_marginTop="18dp"
+                android:layout_marginBottom="8dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="Recent Inquiries"
+                    android:textColor="@color/text_primary"
+                    android:textSize="@dimen/section_title_size"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tvSeeAllInquiries"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:padding="4dp"
+                    android:text="See all →"
+                    android:textColor="@color/brand_primary"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/recentContactsContainer"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+
         </LinearLayout>
     </ScrollView>
 </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
