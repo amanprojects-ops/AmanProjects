@@ -19,6 +19,7 @@ use App\Http\Controllers\Admin\WhyChooseUsController;
 use App\Http\Controllers\Admin\ProcessStepController;
 use App\Http\Controllers\Admin\HeroSettingController;
 use App\Http\Controllers\Admin\ApiTokenController;
+use App\Http\Controllers\Admin\CallScheduleController;
 use App\Http\Controllers\Admin\LeadAdminController;
 use App\Http\Controllers\Admin\ServicesSettingController;
 use Illuminate\Support\Facades\Route;
@@ -59,6 +60,14 @@ Route::delete('/leads/{id}/audit/files/{filename}', [LeadAdminController::class,
 Route::post('/leads/{id}/proposals', [LeadAdminController::class, 'storeProposal'])->name('leads.proposals.store');
 Route::post('/leads/{id}/proposals/{proposal}/approve', [LeadAdminController::class, 'approveProposal'])->name('leads.proposals.approve');
 Route::delete('/leads/{id}', [LeadAdminController::class, 'destroy'])->name('leads.destroy');
+
+// Customer Call Schedules & Follow-Up Reminders
+Route::get('/call-schedules', [CallScheduleController::class, 'index'])->name('call-schedules.index');
+Route::get('/call-schedules/due-reminders', [CallScheduleController::class, 'dueReminders'])->name('call-schedules.due-reminders');
+Route::post('/call-schedules', [CallScheduleController::class, 'store'])->name('call-schedules.store');
+Route::put('/call-schedules/{id}', [CallScheduleController::class, 'update'])->name('call-schedules.update');
+Route::patch('/call-schedules/{id}/status', [CallScheduleController::class, 'updateStatus'])->name('call-schedules.status');
+Route::delete('/call-schedules/{id}', [CallScheduleController::class, 'destroy'])->name('call-schedules.destroy');
 
 // API Tokens Management for LeadHarvest Extension & External Clients
 Route::get('/api-tokens', [ApiTokenController::class, 'index'])->name('api-tokens.index');
