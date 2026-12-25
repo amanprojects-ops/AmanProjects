@@ -4,6 +4,13 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
+    <meta name="theme-color" content="#4f46e5">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="Aman CRM">
+    <link rel="manifest" href="{{ asset('admin-manifest.json') }}">
+    <link rel="icon" type="image/png" sizes="192x192" href="{{ asset('icons/admin-192.png') }}">
+    <link rel="apple-touch-icon" href="{{ asset('icons/admin-192.png') }}">
     <title>@yield('title', 'Admin Panel') — Dashboard</title>
 
     <!-- Google Fonts: Inter -->
@@ -626,6 +633,69 @@
                 display: block;
             }
         }
+
+        /* ── ANDROID & TABLET RESPONSIVE POLISH ── */
+        .admin-table-wrapper {
+            -webkit-overflow-scrolling: touch;
+            width: 100%;
+        }
+        #mobileBottomNav {
+            display: none;
+            position: fixed;
+            bottom: 0; left: 0; right: 0;
+            height: 62px;
+            background: #0f172a;
+            border-top: 1px solid rgba(255,255,255,0.1);
+            z-index: 1035;
+            justify-content: space-around;
+            align-items: center;
+            padding: 0 4px env(safe-area-inset-bottom);
+            box-shadow: 0 -4px 20px rgba(15,23,42,0.22);
+        }
+        #mobileBottomNav a,
+        #mobileBottomNav button {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 3px;
+            color: rgba(255,255,255,0.65);
+            text-decoration: none;
+            font-size: 10.5px;
+            font-weight: 600;
+            background: transparent;
+            border: none;
+            padding: 6px 10px;
+            border-radius: 10px;
+            min-width: 56px;
+        }
+        #mobileBottomNav a.active,
+        #mobileBottomNav button:active {
+            color: #818cf8;
+            background: rgba(99,102,241,0.16);
+        }
+        #mobileBottomNav i { font-size: 16px; }
+
+        @media (max-width: 991.98px) {
+            #mobileBottomNav { display: flex; }
+            #pageContent { padding: 14px 12px 84px !important; }
+            #adminTopbar { padding: 0 12px; gap: 10px; }
+            #adminTopbar .topbar-brand { font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+            #adminTopbar .btn-view-site span { display: none; }
+            .admin-card-header { padding: 14px 16px; flex-wrap: wrap; gap: 8px; }
+            .admin-card-body { padding: 14px 16px; }
+            .stat-card { padding: 16px; }
+            .stat-card .stat-value { font-size: 28px; }
+            .btn { min-height: 36px; }
+            #callReminderToastStack { bottom: 72px !important; right: 10px !important; left: 10px !important; max-width: none !important; width: auto !important; }
+        }
+        @media (max-width: 575.98px) {
+            body { font-size: 14px; }
+            h1.h4, .h4 { font-size: 1.12rem !important; }
+            .topbar-user-pill .user-name { display: none; }
+            .admin-table thead tr th,
+            .admin-table tbody tr td { padding: 10px 12px; font-size: 12.5px; }
+        }
     </style>
     @stack('styles')
 </head>
@@ -742,6 +812,107 @@
 
     <!-- Global Image Cropper Modal -->
     @include('admin.partials.image-cropper-modal')
+
+    <!-- Mobile & Tablet Bottom App Bar -->
+    @php $bnUser = auth()->user(); @endphp
+    <nav id="mobileBottomNav" aria-label="Mobile Navigation">
+        <a href="{{ route('admin.dashboard') }}" class="{{ request()->routeIs('admin.dashboard') ? 'active' : '' }}">
+            <i class="fa-solid fa-gauge-high"></i><span>Home</span>
+        </a>
+        <a href="{{ route('admin.leads.index') }}" class="{{ request()->routeIs('admin.leads.*') ? 'active' : '' }}">
+            <i class="fa-solid fa-crosshairs"></i><span>Leads</span>
+        </a>
+        <a href="{{ route('admin.call-schedules.index') }}" class="{{ request()->routeIs('admin.call-schedules.*') ? 'active' : '' }}">
+            <i class="fa-solid fa-phone-volume"></i><span>Calls</span>
+        </a>
+        @if($bnUser && ($bnUser->isAdmin() || $bnUser->hasPermission('users.manage')))
+            <a href="{{ route('admin.users.index') }}" class="{{ request()->routeIs('admin.users.*', 'admin.roles.*') ? 'active' : '' }}">
+                <i class="fa-solid fa-users-gear"></i><span>Team</span>
+            </a>
+        @endif
+        <button type="button" onclick="openSidebar()">
+            <i class="fa-solid fa-bars"></i><span>Menu</span>
+        </button>
+    </nav>
+
+    <!-- SweetAlert2 -->
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11" crossorigin="anonymous"></script>
+    <script>
+        // Global SweetAlert2 confirmation helper & automatic data-confirm form interceptor
+        window.AdminSwal = {
+            confirm: function (options) {
+                const opts = typeof options === 'string' ? { text: options } : (options || {});
+                if (typeof Swal === 'undefined') {
+                    return Promise.resolve({ isConfirmed: window.confirm(opts.text || 'Are you sure?') });
+                }
+                return Swal.fire({
+                    title: opts.title || 'Please Confirm',
+                    text: opts.text || 'Are you sure you want to continue?',
+                    icon: opts.type === 'danger' ? 'warning' : (opts.icon || 'question'),
+                    showCancelButton: true,
+                    confirmButtonColor: opts.type === 'danger' ? '#dc2626' : '#4f46e5',
+                    cancelButtonColor: '#64748b',
+                    confirmButtonText: opts.confirmText || (opts.type === 'danger' ? 'Yes, Delete' : 'Yes, Continue'),
+                    cancelButtonText: opts.cancelText || 'Cancel',
+                    reverseButtons: true,
+                });
+            },
+            toast: function (icon, title) {
+                if (typeof Swal === 'undefined') return;
+                Swal.fire({
+                    toast: true,
+                    position: 'top-end',
+                    icon: icon || 'success',
+                    title: title,
+                    showConfirmButton: false,
+                    timer: 3500,
+                    timerProgressBar: true,
+                });
+            }
+        };
+
+        // Intercept any form with data-confirm="..." cleanly using SweetAlert2
+        document.addEventListener('submit', function (e) {
+            const form = e.target;
+            if (!form || !form.dataset || !form.dataset.confirm || form.dataset.swalConfirmed === '1') return;
+            e.preventDefault();
+            window.AdminSwal.confirm({
+                title: form.dataset.confirmTitle || 'Confirm Action',
+                text: form.dataset.confirm,
+                type: form.dataset.confirmType || 'warning',
+            }).then(function (res) {
+                if (res.isConfirmed) {
+                    form.dataset.swalConfirmed = '1';
+                    form.submit();
+                }
+            });
+        });
+
+        @if(session('success'))
+            document.addEventListener('DOMContentLoaded', function () {
+                window.AdminSwal.toast('success', @json(session('success')));
+            });
+        @endif
+
+        // Android PWA Install Prompt + Service Worker Registration
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register("{{ asset('sw.js') }}").catch(function () {});
+        }
+        let deferredInstallPrompt = null;
+        const installBtn = document.getElementById('sidebarInstallAppBtn');
+        window.addEventListener('beforeinstallprompt', function (e) {
+            e.preventDefault();
+            deferredInstallPrompt = e;
+            if (installBtn) installBtn.style.display = 'flex';
+        });
+        installBtn?.addEventListener('click', async function () {
+            if (!deferredInstallPrompt) return;
+            deferredInstallPrompt.prompt();
+            await deferredInstallPrompt.userChoice;
+            deferredInstallPrompt = null;
+            installBtn.style.display = 'none';
+        });
+    </script>
 
     <!-- Live Call Reminder Toast Stack -->
     <div id="callReminderToastStack" style="position:fixed;bottom:18px;right:18px;z-index:2200;display:flex;flex-direction:column;gap:10px;max-width:340px;width:calc(100% - 36px);"></div>
