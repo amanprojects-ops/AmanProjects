@@ -140,6 +140,31 @@
         </div>
     @else
 
+    {{-- Self-Hosted Email & Web Push Control Bar --}}
+    <div class="admin-card mb-3">
+        <div class="admin-card-body p-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+                <span class="badge bg-indigo-subtle text-primary border px-2 py-1">
+                    <i class="fa-solid fa-bell me-1"></i>Self-Hosted Alerts
+                </span>
+                <span class="small text-muted" id="pushStatusText">
+                    No third-party API needed (uses local VAPID Web Push + Laravel Mail).
+                </span>
+            </div>
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+                <button type="button" id="enablePushBtn" class="btn btn-sm btn-outline-primary" style="border-radius: 8px;">
+                    <i class="fa-solid fa-bell me-1"></i> Enable Web Push
+                </button>
+                <button type="button" id="testPushBtn" class="btn btn-sm btn-outline-success" style="border-radius: 8px;">
+                    <i class="fa-solid fa-paper-plane me-1"></i> Test Push
+                </button>
+                <button type="button" id="disablePushBtn" class="btn btn-sm btn-outline-danger" style="border-radius: 8px; display:none;">
+                    Disable Push
+                </button>
+            </div>
+        </div>
+    </div>
+
     {{-- KPI Cards --}}
     <div class="calls-kpi-grid">
         <a href="{{ route('admin.call-schedules.index', ['filter' => 'overdue']) }}"
@@ -276,6 +301,12 @@
                                 <i class="fa-solid fa-phone me-1"></i>{{ $lead->primary_phone }} &bull;
                             @endif
                             {{ $sched->scheduled_at->diffForHumans() }}
+                            @if(!empty($sched->email_reminded_at))
+                                &bull; <span class="text-success fw-semibold"><i class="fa-solid fa-envelope-circle-check"></i> Emailed</span>
+                            @endif
+                            @if(!empty($sched->push_reminded_at))
+                                &bull; <span class="text-primary fw-semibold"><i class="fa-solid fa-bell"></i> Pushed</span>
+                            @endif
                         </div>
                         @if($sched->notes)
                             <div class="small text-dark bg-light border rounded px-2 py-1 mt-1">
@@ -311,6 +342,13 @@
                             </button>
                         </form>
                     @endif
+
+                    <form action="{{ route('admin.call-schedules.send-email', $sched->id) }}" method="POST" class="d-inline" title="Send Email Reminder Now">
+                        @csrf
+                        <button type="submit" class="btn btn-sm btn-outline-info py-1 px-2" style="border-radius: 8px;" title="Send Email Reminder">
+                            <i class="fa-regular fa-envelope"></i>
+                        </button>
+                    </form>
 
                     <button type="button"
                             class="btn btn-sm btn-outline-secondary py-1 px-2 edit-call-btn"
@@ -530,6 +568,137 @@
                 document.getElementById('editCallModal').classList.add('open');
             });
         });
+
+        // ── Self-Hosted Web Push Registration (Zero Third-Party API) ──
+        const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+        const statusText = document.getElementById('pushStatusText');
+        const enableBtn = document.getElementById('enablePushBtn');
+        const testBtn = document.getElementById('testPushBtn');
+        const disableBtn = document.getElementById('disablePushBtn');
+
+        function urlBase64ToUint8Array(base64String) {
+            const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+            const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+            const rawData = window.atob(base64);
+            const outputArray = new Uint8Array(rawData.length);
+            for (let i = 0; i < rawData.length; ++i) {
+                outputArray[i] = rawData.charCodeAt(i);
+            }
+            return outputArray;
+        }
+
+        function setPushUI(subscribed, message) {
+            if (statusText && message) statusText.textContent = message;
+            if (enableBtn) enableBtn.style.display = subscribed ? 'none' : 'inline-flex';
+            if (disableBtn) disableBtn.style.display = subscribed ? 'inline-flex' : 'none';
+        }
+
+        async function checkExistingPush() {
+            if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+                setPushUI(false, 'Browser does not support Service Worker Web Push.');
+                return;
+            }
+            try {
+                const reg = await navigator.serviceWorker.getRegistration("{{ asset('sw.js') }}");
+                const sub = reg ? await reg.pushManager.getSubscription() : null;
+                if (sub) {
+                    setPushUI(true, '✓ Self-hosted Web Push is active on this browser.');
+                }
+            } catch (_) {}
+        }
+
+        enableBtn?.addEventListener('click', async function () {
+            if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+                setPushUI(false, 'Web Push requires Chrome/Edge/Firefox on HTTPS or localhost.');
+                return;
+            }
+            enableBtn.disabled = true;
+            try {
+                const perm = await Notification.requestPermission();
+                if (perm !== 'granted') {
+                    setPushUI(false, 'Notification permission denied by browser.');
+                    return;
+                }
+                const keyResp = await fetch("{{ route('admin.push.vapid-key') }}", { headers: { Accept: 'application/json' } });
+                const keyJson = await keyResp.json();
+                if (!keyJson.ok || !keyJson.public_key) {
+                    setPushUI(false, keyJson.table_ready === false
+                        ? 'Run php artisan migrate first to enable Web Push.'
+                        : 'VAPID keys unavailable (verify minishlink/web-push is installed).');
+                    return;
+                }
+
+                const reg = await navigator.serviceWorker.register("{{ asset('sw.js') }}");
+                await navigator.serviceWorker.ready;
+                const sub = await reg.pushManager.subscribe({
+                    userVisibleOnly: true,
+                    applicationServerKey: urlBase64ToUint8Array(keyJson.public_key),
+                });
+
+                const subResp = await fetch("{{ route('admin.push.subscribe') }}", {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': csrfToken,
+                    },
+                    body: JSON.stringify(sub.toJSON()),
+                });
+                const subJson = await subResp.json();
+                if (subResp.ok && subJson.ok) {
+                    setPushUI(true, '✓ Browser subscribed for self-hosted Web Push!');
+                } else {
+                    setPushUI(false, subJson.message || 'Subscription failed.');
+                }
+            } catch (err) {
+                setPushUI(false, 'Push setup error: ' + err.message);
+            } finally {
+                enableBtn.disabled = false;
+            }
+        });
+
+        disableBtn?.addEventListener('click', async function () {
+            try {
+                const reg = await navigator.serviceWorker.getRegistration("{{ asset('sw.js') }}");
+                const sub = reg ? await reg.pushManager.getSubscription() : null;
+                if (sub) {
+                    await fetch("{{ route('admin.push.unsubscribe') }}", {
+                        method: 'DELETE',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': csrfToken,
+                        },
+                        body: JSON.stringify({ endpoint: sub.endpoint }),
+                    });
+                    await sub.unsubscribe();
+                }
+                setPushUI(false, 'Web Push disabled on this browser.');
+            } catch (err) {
+                setPushUI(false, 'Failed to unsubscribe: ' + err.message);
+            }
+        });
+
+        testBtn?.addEventListener('click', async function () {
+            testBtn.disabled = true;
+            try {
+                const resp = await fetch("{{ route('admin.push.test') }}", {
+                    method: 'POST',
+                    headers: {
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': csrfToken,
+                    },
+                });
+                const json = await resp.json();
+                setPushUI(resp.ok && json.ok ? true : undefined, json.message || 'Done.');
+            } catch (err) {
+                setPushUI(undefined, 'Test push error: ' + err.message);
+            } finally {
+                testBtn.disabled = false;
+            }
+        });
+
+        checkExistingPush();
     })();
 </script>
 @endpush
