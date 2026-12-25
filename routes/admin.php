@@ -22,6 +22,8 @@ use App\Http\Controllers\Admin\ApiTokenController;
 use App\Http\Controllers\Admin\CallScheduleController;
 use App\Http\Controllers\Admin\LeadAdminController;
 use App\Http\Controllers\Admin\PushNotificationController;
+use App\Http\Controllers\Admin\RoleAdminController;
+use App\Http\Controllers\Admin\UserAdminController;
 use App\Http\Controllers\Admin\ServicesSettingController;
 use Illuminate\Support\Facades\Route;
 
@@ -52,6 +54,7 @@ Route::delete('/contacts/{contact}', [ContactController::class, 'destroy'])->nam
 // Lead Management & Opportunity Acquisition Routes (Rule 2, 12, 14)
 Route::get('/leads', [LeadAdminController::class, 'index'])->name('leads.index');
 Route::delete('/leads/bulk-delete', [LeadAdminController::class, 'bulkDestroy'])->name('leads.bulk-destroy');
+Route::post('/leads/bulk-assign', [LeadAdminController::class, 'bulkAssign'])->name('leads.bulk-assign');
 Route::get('/leads/{id}', [LeadAdminController::class, 'show'])->name('leads.show');
 Route::post('/leads/{id}/analyze', [LeadAdminController::class, 'analyze'])->name('leads.analyze');
 Route::get('/leads/{id}/audit/pdf', [LeadAdminController::class, 'auditPdf'])->name('leads.audit.pdf');
@@ -83,6 +86,20 @@ Route::post('/api-tokens', [ApiTokenController::class, 'store'])->name('api-toke
 Route::delete('/api-tokens/{id}', [ApiTokenController::class, 'destroy'])->name('api-tokens.destroy');
 
 Route::middleware('role:super-admin,admin')->group(function () {
+    // Team Users, Roles & Permissions Management
+    Route::get('/users', [UserAdminController::class, 'index'])->name('users.index');
+    Route::get('/users/create', [UserAdminController::class, 'create'])->name('users.create');
+    Route::post('/users', [UserAdminController::class, 'store'])->name('users.store');
+    Route::get('/users/{id}/edit', [UserAdminController::class, 'edit'])->name('users.edit');
+    Route::put('/users/{id}', [UserAdminController::class, 'update'])->name('users.update');
+    Route::patch('/users/{id}/toggle-active', [UserAdminController::class, 'toggleActive'])->name('users.toggle-active');
+    Route::delete('/users/{id}', [UserAdminController::class, 'destroy'])->name('users.destroy');
+
+    Route::get('/roles', [RoleAdminController::class, 'index'])->name('roles.index');
+    Route::post('/roles', [RoleAdminController::class, 'store'])->name('roles.store');
+    Route::put('/roles/{id}/permissions', [RoleAdminController::class, 'updatePermissions'])->name('roles.permissions');
+    Route::delete('/roles/{id}', [RoleAdminController::class, 'destroy'])->name('roles.destroy');
+
     Route::get('/settings', [SettingController::class, 'edit'])->name('settings.edit');
     Route::put('/settings', [SettingController::class, 'update'])->name('settings.update');
     Route::post('/settings/flush-cache', [SettingController::class, 'flushCache'])->name('settings.flush-cache');
