@@ -49,6 +49,7 @@ Route::delete('/contacts/{contact}', [ContactController::class, 'destroy'])->nam
 
 // Lead Management & Opportunity Acquisition Routes (Rule 2, 12, 14)
 Route::get('/leads', [LeadAdminController::class, 'index'])->name('leads.index');
+Route::delete('/leads/bulk-delete', [LeadAdminController::class, 'bulkDestroy'])->name('leads.bulk-destroy');
 Route::get('/leads/{id}', [LeadAdminController::class, 'show'])->name('leads.show');
 Route::post('/leads/{id}/analyze', [LeadAdminController::class, 'analyze'])->name('leads.analyze');
 Route::post('/leads/{id}/proposals', [LeadAdminController::class, 'storeProposal'])->name('leads.proposals.store');
