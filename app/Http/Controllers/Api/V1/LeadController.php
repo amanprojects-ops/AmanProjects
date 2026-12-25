@@ -9,16 +9,22 @@ use App\Models\Lead;
 use App\Models\LeadContact;
 use App\Models\LeadOptOut;
 use App\Models\LeadSocialProfile;
+use App\Models\Proposal;
+use App\Models\Setting;
 use App\Models\SyncBatch;
+use App\Models\User;
 use App\Services\LeadValidationService;
 use App\Services\OpportunityAnalysisEngine;
 use App\Services\ProposalGenerator;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Symfony\Component\HttpFoundation\Response;
 
 class LeadController extends Controller
 {
@@ -348,12 +354,55 @@ class LeadController extends Controller
     }
 
     /**
-     * List leads with filtering, searching, and pagination
+     * List leads with smart filters, RBAC scoping, searching, and pagination
      */
     public function index(Request $request): JsonResponse
     {
-        $query = Lead::with(['latestAnalysis', 'proposals', 'contacts'])
-            ->active();
+        $user = $request->user();
+        $canViewAll = $user->isAdmin() || $user->hasPermission('leads.view_all');
+        $canAssign = $user->isAdmin() || $user->hasPermission('leads.assign');
+        $canDelete = $user->isAdmin() || $user->hasPermission('leads.delete');
+
+        $relations = ['latestAnalysis', 'proposals', 'contacts', 'socialProfiles', 'assignedUser:id,name'];
+        if (Schema::hasTable('lead_call_schedules')) {
+            $relations[] = 'nextCallSchedule';
+        }
+
+        $baseScope = Lead::active();
+        if (!$canViewAll) {
+            $baseScope->where('assigned_user_id', $user->id);
+        }
+
+        $query = Lead::with($relations)->active();
+        if (!$canViewAll) {
+            $query->where('assigned_user_id', $user->id);
+        }
+
+        if ($canViewAll && $request->filled('assigned_to')) {
+            if ($request->assigned_to === 'unassigned') {
+                $query->whereNull('assigned_user_id');
+            } else {
+                $query->where('assigned_user_id', (int) $request->assigned_to);
+            }
+        }
+
+        $quickGroup = $request->get('quick_group', 'all');
+        if ($quickGroup === 'hot_opportunity') {
+            $query->where(fn ($w) => $w->whereNull('website')->orWhere('website', ''))
+                  ->whereNotNull('primary_phone')->where('primary_phone', '!=', '');
+        } elseif ($quickGroup === 'in_mobile') {
+            $this->applyIndianMobileScope($query, true);
+        } elseif ($quickGroup === 'no_mobile') {
+            $this->applyIndianMobileScope($query, false);
+        } elseif ($quickGroup === 'no_email') {
+            $query->where(fn ($q) => $q->whereNull('primary_email')->orWhere('primary_email', ''));
+        } elseif ($quickGroup === 'no_website') {
+            $query->where(fn ($q) => $q->whereNull('website')->orWhere('website', ''));
+        } elseif ($quickGroup === 'audited') {
+            $query->has('latestAnalysis');
+        } elseif ($quickGroup === 'not_audited') {
+            $query->doesntHave('latestAnalysis');
+        }
 
         if ($request->filled('status')) {
             $query->where('status', $request->status);
@@ -364,41 +413,356 @@ class LeadController extends Controller
         }
 
         if ($request->filled('search')) {
-            $term = $request->search;
+            $term = trim($request->search);
             $query->where(function ($q) use ($term) {
                 $q->where('business_name', 'like', "%{$term}%")
                   ->orWhere('primary_phone', 'like', "%{$term}%")
                   ->orWhere('primary_email', 'like', "%{$term}%")
-                  ->orWhere('website', 'like', "%{$term}%");
+                  ->orWhere('website', 'like', "%{$term}%")
+                  ->orWhere('address', 'like', "%{$term}%")
+                  ->orWhere('category', 'like', "%{$term}%");
             });
         }
 
+        switch ($request->get('sort', 'newest')) {
+            case 'oldest':
+                $query->oldest('id');
+                break;
+            case 'rating_desc':
+                $query->orderByDesc('rating')->orderByDesc('review_count');
+                break;
+            case 'reviews_desc':
+                $query->orderByDesc('review_count')->orderByDesc('rating');
+                break;
+            case 'name_asc':
+                $query->orderBy('business_name');
+                break;
+            default:
+                $query->latest('id');
+                break;
+        }
+
         $perPage = min(100, max(5, intval($request->get('per_page', 15))));
-        $leads = $query->latest('id')->paginate($perPage);
+        $leads = $query->paginate($perPage);
+
+        $leads->getCollection()->transform(function (Lead $lead) {
+            $arr = $lead->toArray();
+            $arr['is_indian_mobile'] = $this->isIndianMobile($lead->primary_phone)
+                || $lead->contacts->contains(fn ($c) => in_array($c->type, ['mobile', 'whatsapp']));
+            $arr['whatsapp_url'] = $this->buildWhatsappUrl($lead->primary_phone);
+            $arr['maps_url'] = $this->buildGoogleMapsUrl($lead);
+            $arr['assigned_name'] = $lead->assignedUser?->name;
+            $arr['overall_score'] = $lead->latestAnalysis?->overall_score;
+            $arr['next_call_label'] = ($lead->relationLoaded('nextCallSchedule') && $lead->nextCallSchedule)
+                ? $lead->nextCallSchedule->scheduled_at?->format('M d, h:i A')
+                : null;
+            $arr['next_call_overdue'] = ($lead->relationLoaded('nextCallSchedule') && $lead->nextCallSchedule)
+                ? (bool) $lead->nextCallSchedule->is_overdue
+                : false;
+            return $arr;
+        });
+
+        $payload = $leads->toArray();
+        $payload['permissions'] = [
+            'can_view_all' => $canViewAll,
+            'can_assign'   => $canAssign,
+            'can_delete'   => $canDelete,
+        ];
+        if ($canAssign) {
+            $payload['staff_list'] = User::orderBy('name')->get(['id', 'name', 'email']);
+        }
+        $payload['summary_counts'] = [
+            'total'   => (clone $baseScope)->count(),
+            'hot'     => (clone $baseScope)->where(fn ($w) => $w->whereNull('website')->orWhere('website', ''))->whereNotNull('primary_phone')->where('primary_phone', '!=', '')->count(),
+            'audited' => (clone $baseScope)->has('latestAnalysis')->count(),
+        ];
 
         return response()->json([
             'status' => 'success',
-            'data'   => $leads,
+            'data'   => $payload,
         ]);
     }
 
     /**
      * Retrieve single lead dossier
      */
-    public function show(int $id): JsonResponse
+    public function show(Request $request, int $id): JsonResponse
     {
-        $lead = Lead::with([
+        $relations = [
             'contacts',
             'socialProfiles',
             'opportunityAnalyses',
+            'latestAnalysis',
             'proposals.items',
+            'proposals.approver:id,name',
+            'assignedUser:id,name,email',
             'integrationLogs',
-        ])->findOrFail($id);
+        ];
+        if (Schema::hasTable('lead_call_schedules')) {
+            $relations[] = 'callSchedules.user:id,name';
+        }
+
+        $lead = Lead::with($relations)->findOrFail($id);
+        $this->authorizeLeadView($request, $lead);
+
+        $data = $lead->toArray();
+        $data['whatsapp_url'] = $this->buildWhatsappUrl($lead->primary_phone);
+        $data['maps_url'] = $this->buildGoogleMapsUrl($lead);
+        $data['is_indian_mobile'] = $this->isIndianMobile($lead->primary_phone)
+            || $lead->contacts->contains(fn ($c) => in_array($c->type, ['mobile', 'whatsapp']));
+        $data['assigned_name'] = $lead->assignedUser?->name;
+
+        if ($lead->relationLoaded('callSchedules')) {
+            $data['call_schedules'] = $lead->callSchedules->map(fn ($s) => [
+                'id'                   => $s->id,
+                'lead_id'              => $s->lead_id,
+                'business_name'        => $lead->business_name,
+                'phone'                => $lead->primary_phone ?? '',
+                'scheduled_date'       => $s->scheduled_date?->format('Y-m-d'),
+                'scheduled_date_label' => $s->formatted_date,
+                'scheduled_time'       => $s->scheduled_time ? Carbon::parse($s->scheduled_time)->format('H:i') : '',
+                'scheduled_time_label' => $s->formatted_time,
+                'scheduled_at_label'   => $s->scheduled_at?->format('M d, Y h:i A'),
+                'remind_before_minutes'=> (int) $s->remind_before_minutes,
+                'priority'             => $s->priority,
+                'call_type'            => $s->call_type,
+                'status'               => $s->status,
+                'notes'                => $s->notes ?? '',
+                'outcome'              => $s->outcome ?? '',
+                'is_overdue'           => (bool) $s->is_overdue,
+                'assigned_name'        => $s->user?->name ?? '',
+            ])->values();
+        }
 
         return response()->json([
             'status' => 'success',
-            'data'   => $lead,
+            'data'   => $data,
         ]);
+    }
+
+    /**
+     * Update lead status from mobile app
+     */
+    public function updateStatus(Request $request, int $id): JsonResponse
+    {
+        $lead = Lead::findOrFail($id);
+        $this->authorizeLeadView($request, $lead);
+
+        $validated = $request->validate([
+            'status' => 'required|string|in:new,analyzed,verified,contacted,proposal_sent,won,lost,disqualified',
+        ]);
+
+        $lead->update(['status' => $validated['status']]);
+
+        return response()->json([
+            'status'  => 'success',
+            'message' => 'Lead status updated to ' . ucfirst(str_replace('_', ' ', $validated['status'])) . '.',
+            'data'    => ['status' => $lead->status],
+        ]);
+    }
+
+    /**
+     * Bulk assign leads to a staff member (leads.assign)
+     */
+    public function bulkAssign(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        if (!$user->isAdmin() && !$user->hasPermission('leads.assign')) {
+            abort(403, 'Missing permission: leads.assign');
+        }
+
+        $validated = $request->validate([
+            'lead_ids'         => 'required|array|min:1',
+            'lead_ids.*'       => 'integer|exists:leads,id',
+            'assigned_user_id' => 'nullable|integer|exists:users,id',
+        ]);
+
+        $count = Lead::whereIn('id', $validated['lead_ids'])->update([
+            'assigned_user_id' => $validated['assigned_user_id'] ?? null,
+        ]);
+
+        return response()->json([
+            'status'  => 'success',
+            'message' => "{$count} lead(s) reassigned successfully.",
+        ]);
+    }
+
+    /**
+     * Bulk archive or permanently delete leads (leads.delete)
+     */
+    public function bulkDestroy(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        if (!$user->isAdmin() && !$user->hasPermission('leads.delete')) {
+            abort(403, 'Missing permission: leads.delete');
+        }
+
+        $validated = $request->validate([
+            'lead_ids'   => 'required|array|min:1',
+            'lead_ids.*' => 'integer',
+            'permanent'  => 'nullable|boolean',
+        ]);
+
+        if (!empty($validated['permanent'])) {
+            $count = Lead::withTrashed()->whereIn('id', $validated['lead_ids'])->forceDelete();
+        } else {
+            $count = Lead::whereIn('id', $validated['lead_ids'])->delete();
+        }
+
+        return response()->json([
+            'status'  => 'success',
+            'message' => "{$count} lead(s) deleted.",
+        ]);
+    }
+
+    /**
+     * Delete single lead (archive or permanent)
+     */
+    public function destroy(Request $request, int $id): JsonResponse
+    {
+        $user = $request->user();
+        if (!$user->isAdmin() && !$user->hasPermission('leads.delete')) {
+            abort(403, 'Missing permission: leads.delete');
+        }
+
+        $lead = Lead::withTrashed()->findOrFail($id);
+        if ($request->boolean('permanent')) {
+            $lead->forceDelete();
+        } else {
+            $lead->delete();
+        }
+
+        return response()->json([
+            'status'  => 'success',
+            'message' => 'Lead deleted successfully.',
+        ]);
+    }
+
+    /**
+     * Approve a draft proposal (leads.proposals.approve)
+     */
+    public function approveProposal(Request $request, int $id, int $proposalId): JsonResponse
+    {
+        $user = $request->user();
+        if (!$user->isAdmin() && !$user->hasPermission('leads.proposals.approve')) {
+            abort(403, 'Missing permission: leads.proposals.approve');
+        }
+
+        $lead = Lead::findOrFail($id);
+        $proposal = Proposal::where('lead_id', $lead->id)->findOrFail($proposalId);
+
+        if ($proposal->status === 'approved') {
+            return response()->json([
+                'status'  => 'success',
+                'message' => 'Proposal is already approved.',
+                'data'    => $proposal,
+            ]);
+        }
+
+        $proposal->update([
+            'status'              => 'approved',
+            'approved_by_user_id' => $user->id,
+            'approved_at'         => now(),
+        ]);
+
+        return response()->json([
+            'status'  => 'success',
+            'message' => "Proposal {$proposal->proposal_number} approved.",
+            'data'    => $proposal,
+        ]);
+    }
+
+    /**
+     * Stream generated Digital Audit PDF for native Android viewer
+     */
+    public function auditPdf(Request $request, int $id): Response
+    {
+        $lead = Lead::with(['latestAnalysis', 'contacts', 'socialProfiles', 'proposals.items'])->findOrFail($id);
+        $this->authorizeLeadView($request, $lead);
+
+        $analysis = $lead->latestAnalysis ?: $this->analysisEngine->analyze($lead);
+        $siteName = Setting::where('key', 'site_name')->value('value') ?: config('app.name', 'AmanProjects');
+
+        $pdf = Pdf::loadView('admin.leads.audit-pdf', [
+            'lead'       => $lead,
+            'analysis'   => $analysis,
+            'siteName'   => $siteName,
+            'mapsUrl'    => $this->buildGoogleMapsUrl($lead),
+            'generatedAt'=> now(),
+        ])->setPaper('a4', 'portrait');
+
+        $safeSlug = Str::slug($lead->business_name ?: 'lead-' . $lead->id);
+        return $pdf->download("audit-{$safeSlug}-{$lead->id}.pdf");
+    }
+
+    private function authorizeLeadView(Request $request, Lead $lead): void
+    {
+        $user = $request->user();
+        if ($user->isAdmin() || $user->hasPermission('leads.view_all')) {
+            return;
+        }
+        if ((int) $lead->assigned_user_id !== (int) $user->id) {
+            abort(403, 'You do not have permission to access this lead.');
+        }
+    }
+
+    private function isIndianMobile(?string $raw): bool
+    {
+        if (empty($raw)) {
+            return false;
+        }
+        $digits = preg_replace('/\D/', '', $raw);
+        if (str_starts_with($digits, '0091') && strlen($digits) >= 14) {
+            $digits = substr($digits, 4);
+        } elseif (str_starts_with($digits, '91') && strlen($digits) >= 12 && strlen($digits) <= 13) {
+            $digits = substr($digits, 2);
+        }
+        if (str_starts_with($digits, '0') && strlen($digits) === 11) {
+            $digits = substr($digits, 1);
+        }
+        return (bool) preg_match('/^[6-9]\d{9}$/', $digits);
+    }
+
+    private function applyIndianMobileScope($query, bool $mustHaveMobile = true): void
+    {
+        $matcher = function ($q) {
+            $q->whereHas('contacts', fn ($c) => $c->whereIn('type', ['mobile', 'whatsapp']))
+              ->orWhere(function ($p) {
+                  $prefixes = ['+91 6%', '+91 7%', '+91 8%', '+91 9%', '+916%', '+917%', '+918%', '+919%', '06%', '07%', '08%', '09%', '6%', '7%', '8%', '9%'];
+                  foreach ($prefixes as $idx => $pat) {
+                      $idx === 0 ? $p->where('primary_phone', 'like', $pat) : $p->orWhere('primary_phone', 'like', $pat);
+                  }
+              });
+        };
+        if ($mustHaveMobile) {
+            $query->where($matcher);
+        } else {
+            $query->where(fn ($outer) => $outer->whereNull('primary_phone')->orWhere('primary_phone', '')->orWhereNot($matcher));
+        }
+    }
+
+    private function buildWhatsappUrl(?string $phone): ?string
+    {
+        $digits = preg_replace('/\D/', '', (string) $phone);
+        if (strlen($digits) === 10 && preg_match('/^[6-9]/', $digits)) {
+            return 'https://wa.me/91' . $digits;
+        }
+        if (str_starts_with($digits, '91') && strlen($digits) === 12) {
+            return 'https://wa.me/' . $digits;
+        }
+        if (str_starts_with($digits, '0') && strlen($digits) === 11 && preg_match('/^0[6-9]/', $digits)) {
+            return 'https://wa.me/91' . substr($digits, 1);
+        }
+        return null;
+    }
+
+    private function buildGoogleMapsUrl(Lead $lead): string
+    {
+        if (!empty($lead->provenance_url) && str_contains(strtolower($lead->provenance_url), 'google')) {
+            return $lead->provenance_url;
+        }
+        $q = trim(($lead->business_name ?? '') . ' ' . ($lead->address ?? ''));
+        return 'https://www.google.com/maps/search/?api=1&query=' . rawurlencode($q ?: 'India');
     }
 
     /**
