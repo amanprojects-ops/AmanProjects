@@ -21,6 +21,7 @@ use App\Http\Controllers\Admin\HeroSettingController;
 use App\Http\Controllers\Admin\ApiTokenController;
 use App\Http\Controllers\Admin\CallScheduleController;
 use App\Http\Controllers\Admin\LeadAdminController;
+use App\Http\Controllers\Admin\PushNotificationController;
 use App\Http\Controllers\Admin\ServicesSettingController;
 use Illuminate\Support\Facades\Route;
 
@@ -67,7 +68,14 @@ Route::get('/call-schedules/due-reminders', [CallScheduleController::class, 'due
 Route::post('/call-schedules', [CallScheduleController::class, 'store'])->name('call-schedules.store');
 Route::put('/call-schedules/{id}', [CallScheduleController::class, 'update'])->name('call-schedules.update');
 Route::patch('/call-schedules/{id}/status', [CallScheduleController::class, 'updateStatus'])->name('call-schedules.status');
+Route::post('/call-schedules/{id}/send-email', [CallScheduleController::class, 'sendEmailReminder'])->name('call-schedules.send-email');
 Route::delete('/call-schedules/{id}', [CallScheduleController::class, 'destroy'])->name('call-schedules.destroy');
+
+// Self-Hosted Web Push Notification Endpoints (No third-party API)
+Route::get('/notifications/push/vapid-key', [PushNotificationController::class, 'vapidKey'])->name('push.vapid-key');
+Route::post('/notifications/push/subscribe', [PushNotificationController::class, 'subscribe'])->name('push.subscribe');
+Route::delete('/notifications/push/unsubscribe', [PushNotificationController::class, 'unsubscribe'])->name('push.unsubscribe');
+Route::post('/notifications/push/test', [PushNotificationController::class, 'sendTest'])->name('push.test');
 
 // API Tokens Management for LeadHarvest Extension & External Clients
 Route::get('/api-tokens', [ApiTokenController::class, 'index'])->name('api-tokens.index');
