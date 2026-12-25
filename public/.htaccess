@@ -5,7 +5,12 @@
 
     RewriteEngine On
 
-    # Handle Authorization Header
+    # Handle Authorization Header (Apache / CGI / PHP-FPM / Shared Hosting)
+    <IfModule mod_setenvif.c>
+        SetEnvIf Authorization "(.*)" HTTP_AUTHORIZATION=$1
+        SetEnvIf X-XSRF-Token "(.*)" HTTP_X_XSRF_TOKEN=$1
+    </IfModule>
+
     RewriteCond %{HTTP:Authorization} .
     RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
 

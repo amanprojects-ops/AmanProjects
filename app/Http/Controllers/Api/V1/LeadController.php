@@ -577,13 +577,14 @@ class LeadController extends Controller
             'assigned_user_id' => 'nullable|integer|exists:users,id',
         ]);
 
-        $count = Lead::whereIn('id', $validated['lead_ids'])->update([
+        $updatedCount = Lead::whereIn('id', $validated['lead_ids'])->update([
             'assigned_user_id' => $validated['assigned_user_id'] ?? null,
         ]);
+        $targetCount = count($validated['lead_ids']);
 
         return response()->json([
             'status'  => 'success',
-            'message' => "{$count} lead(s) reassigned successfully.",
+            'message' => "{$targetCount} lead(s) assigned successfully ({$updatedCount} updated).",
         ]);
     }
 

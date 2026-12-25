@@ -1,6 +1,18 @@
 Options +SymLinksIfOwnerMatch
 RewriteEngine On
 
+# Preserve Authorization & X-XSRF-Token headers for Sanctum / API v1 (XAMPP & Shared Hosting)
+<IfModule mod_setenvif.c>
+    SetEnvIf Authorization "(.*)" HTTP_AUTHORIZATION=$1
+    SetEnvIf X-XSRF-Token "(.*)" HTTP_X_XSRF_TOKEN=$1
+</IfModule>
+
+RewriteCond %{HTTP:Authorization} .
+RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
+RewriteCond %{HTTP:x-xsrf-token} .
+RewriteRule .* - [E=HTTP_X_XSRF_TOKEN:%{HTTP:X-XSRF-Token}]
+
 # Allow Installatron requests
 RewriteCond %{REQUEST_FILENAME} deleteme\.\w+\.php
 RewriteRule (.*) - [L]
@@ -10,5 +22,5 @@ RewriteCond %{REQUEST_URI} \.(jpg|jpeg|gif|png|webp|avif|ico|css|js|eot|svg|ttf|
 RewriteCond %{REQUEST_URI} /robots\.txt$ [NC]
 RewriteRule ^(.*)$ public/$1 [L]
 
-# Send all other requests (including sitemap*.xml, llms*.txt, feed.xml) to index.php
+# Send all other requests (including sitemap*.xml, llms*.txt, feed.xml, api/v1/*) to index.php
 RewriteRule ^ index.php [L]

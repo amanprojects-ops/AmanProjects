@@ -60,6 +60,7 @@ Route::prefix('v1')->group(function () {
 
             // Static bulk routes BEFORE /{id}
             Route::post('/bulk-assign', [LeadController::class, 'bulkAssign']);
+            Route::post('/bulk-delete', [LeadController::class, 'bulkDestroy']);
             Route::delete('/bulk-delete', [LeadController::class, 'bulkDestroy']);
 
             Route::get('/', [LeadController::class, 'index']);
