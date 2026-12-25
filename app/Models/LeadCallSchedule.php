@@ -24,12 +24,16 @@ class LeadCallSchedule extends Model
         'notes',
         'outcome',
         'completed_at',
+        'email_reminded_at',
+        'push_reminded_at',
     ];
 
     protected $casts = [
         'scheduled_date'        => 'date',
         'scheduled_at'          => 'datetime',
         'completed_at'          => 'datetime',
+        'email_reminded_at'     => 'datetime',
+        'push_reminded_at'      => 'datetime',
         'remind_before_minutes' => 'integer',
     ];
 
