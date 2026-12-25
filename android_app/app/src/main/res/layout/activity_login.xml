@@ -20,19 +20,12 @@
             android:gravity="center_horizontal"
             android:orientation="vertical">
 
-            <FrameLayout
-                android:layout_width="68dp"
-                android:layout_height="68dp"
-                android:background="@drawable/bg_circle_indigo_soft">
-
-                <ImageView
-                    android:layout_width="36dp"
-                    android:layout_height="36dp"
-                    android:layout_gravity="center"
-                    android:contentDescription="Logo"
-                    android:src="@drawable/ic_dashboard"
-                    app:tint="@color/brand_primary" />
-            </FrameLayout>
+            <ImageView
+                android:layout_width="76dp"
+                android:layout_height="76dp"
+                android:contentDescription="AmanProjects Logo"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ap_logo" />
 
             <TextView
                 android:layout_width="wrap_content"
