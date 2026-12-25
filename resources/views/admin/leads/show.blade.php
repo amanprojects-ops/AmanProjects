@@ -129,6 +129,51 @@
     }
     .profile-kv-row:last-child { border-bottom: none; }
     .profile-kv-row .k { color: #64748b; flex-shrink: 0; }
+    /* ── Clean Form & Proposal Styling ── */
+    .lead-profile-page .form-control,
+    .lead-profile-page .form-select {
+        border-radius: 9px;
+        border: 1px solid #cbd5e1;
+        font-size: 13px;
+        background-color: #fff;
+    }
+    .lead-profile-page .form-control:focus,
+    .lead-profile-page .form-select:focus {
+        border-color: #6366f1;
+        box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.12);
+    }
+    .score-mini-bar {
+        height: 5px;
+        border-radius: 999px;
+        background: #e2e8f0;
+        overflow: hidden;
+        margin-top: 6px;
+    }
+    .score-mini-bar > span {
+        display: block;
+        height: 100%;
+        border-radius: 999px;
+    }
+    .proposal-summary-box {
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 11px;
+        padding: 12px 14px;
+    }
+    .proposal-total-preview {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 8px;
+        padding: 10px 14px;
+        border-radius: 10px;
+        background: #eef2ff;
+        border: 1px solid #c7d2fe;
+        font-size: 13px;
+        color: #1e1b4b;
+        margin-bottom: 12px;
+    }
     .profile-kv-row .v { color: #0f172a; font-weight: 600; text-align: right; word-break: break-word; min-width: 0; }
 </style>
 @endpush
@@ -463,21 +508,25 @@
                 <div class="admin-card-body p-4">
                     @if($analysis)
                         <div class="row g-3 mb-4">
-                            <div class="col-6 col-md-3 text-center p-2 rounded bg-light border">
-                                <div class="text-muted small mb-1">Web Need</div>
-                                <div class="h5 mb-0 fw-bold text-danger">{{ $analysis->web_score }}%</div>
+                            <div class="col-6 col-md-3 text-center p-3 rounded bg-light border">
+                                <div class="text-muted small fw-semibold mb-1">Web Need</div>
+                                <div class="h5 mb-0 fw-bold text-danger">{{ (int) $analysis->web_score }}%</div>
+                                <div class="score-mini-bar"><span style="width: {{ min(100, (int) $analysis->web_score) }}%; background:#ef4444;"></span></div>
                             </div>
-                            <div class="col-6 col-md-3 text-center p-2 rounded bg-light border">
-                                <div class="text-muted small mb-1">Mobile App Fit</div>
-                                <div class="h5 mb-0 fw-bold text-primary">{{ $analysis->mobile_score }}%</div>
+                            <div class="col-6 col-md-3 text-center p-3 rounded bg-light border">
+                                <div class="text-muted small fw-semibold mb-1">Mobile App Fit</div>
+                                <div class="h5 mb-0 fw-bold text-primary">{{ (int) $analysis->mobile_score }}%</div>
+                                <div class="score-mini-bar"><span style="width: {{ min(100, (int) $analysis->mobile_score) }}%; background:#4f46e5;"></span></div>
                             </div>
-                            <div class="col-6 col-md-3 text-center p-2 rounded bg-light border">
-                                <div class="text-muted small mb-1">SEO Need</div>
-                                <div class="h5 mb-0 fw-bold text-warning-emphasis">{{ $analysis->seo_score }}%</div>
+                            <div class="col-6 col-md-3 text-center p-3 rounded bg-light border">
+                                <div class="text-muted small fw-semibold mb-1">SEO Need</div>
+                                <div class="h5 mb-0 fw-bold text-warning-emphasis">{{ (int) $analysis->seo_score }}%</div>
+                                <div class="score-mini-bar"><span style="width: {{ min(100, (int) $analysis->seo_score) }}%; background:#f59e0b;"></span></div>
                             </div>
-                            <div class="col-6 col-md-3 text-center p-2 rounded bg-light border">
-                                <div class="text-muted small mb-1">Brand Need</div>
-                                <div class="h5 mb-0 fw-bold text-info">{{ $analysis->reputation_score }}%</div>
+                            <div class="col-6 col-md-3 text-center p-3 rounded bg-light border">
+                                <div class="text-muted small fw-semibold mb-1">Brand Need</div>
+                                <div class="h5 mb-0 fw-bold text-info">{{ (int) $analysis->reputation_score }}%</div>
+                                <div class="score-mini-bar"><span style="width: {{ min(100, (int) $analysis->reputation_score) }}%; background:#06b6d4;"></span></div>
                             </div>
                         </div>
 
@@ -514,7 +563,25 @@
                                     <div class="small text-muted">{{ $rec['rationale'] }}</div>
                                 </div>
                                 <div class="text-end">
-                                    <div class="fw-bold text-primary">₹{{ number_format($rec['standard_price']) }}</div>
+                                    @php
+                                        $rawPrice = $rec['standard_price'] ?? 0;
+                                        $numericPrice = null;
+                                        if (is_int($rawPrice) || is_float($rawPrice)) {
+                                            $numericPrice = (float) $rawPrice;
+                                        } elseif (is_string($rawPrice)) {
+                                            $noComma = str_replace(',', '', trim($rawPrice));
+                                            if (preg_match('/\d+(?:\.\d+)?/', $noComma, $pm)) {
+                                                $numericPrice = (float) $pm[0];
+                                            }
+                                        }
+                                    @endphp
+                                    <div class="fw-bold text-primary">
+                                        @if($numericPrice !== null)
+                                            ₹{{ number_format($numericPrice) }}
+                                        @else
+                                            {{ $rawPrice ?: 'Custom' }}
+                                        @endif
+                                    </div>
                                     <span class="badge bg-success-subtle text-success small">DB Verified</span>
                                 </div>
                             </div>
@@ -539,14 +606,28 @@
                     <span class="badge bg-secondary-subtle text-secondary">{{ $lead->proposals->count() }} drafts</span>
                 </div>
                 <div class="admin-card-body p-4">
+                    @if($errors->any())
+                        <div class="alert alert-danger small py-2 mb-3">
+                            <strong>Please fix the following:</strong>
+                            <ul class="mb-0 mt-1 ps-3">
+                                @foreach($errors->all() as $err)
+                                    <li>{{ $err }}</li>
+                                @endforeach
+                            </ul>
+                        </div>
+                    @endif
+
                     @forelse($lead->proposals as $proposal)
-                    <div class="border rounded p-3 mb-3 bg-white">
-                        <div class="d-flex align-items-center justify-content-between mb-2">
-                            <div>
-                                <strong class="text-dark">{{ $proposal->proposal_number }}</strong> &bull;
-                                <span class="small text-muted">{{ $proposal->title }}</span>
+                    @php
+                        $curSymbol = strtoupper($proposal->currency ?? 'INR') === 'USD' ? '$' : '₹';
+                    @endphp
+                    <div class="border rounded-3 p-3 mb-3 bg-white shadow-sm">
+                        <div class="d-flex align-items-start justify-content-between flex-wrap gap-2 mb-2">
+                            <div class="min-w-0">
+                                <strong class="text-dark">{{ $proposal->proposal_number }}</strong>
+                                <div class="small text-muted">{{ $proposal->title }}</div>
                             </div>
-                            <div>
+                            <div class="flex-shrink-0">
                                 @if($proposal->status === 'approved')
                                     <span class="badge bg-success"><i class="fa-solid fa-check-double me-1"></i>Approved</span>
                                 @else
@@ -555,25 +636,40 @@
                             </div>
                         </div>
 
-                        <div class="small bg-light p-2 rounded mb-2">
+                        <div class="small proposal-summary-box mb-2">
                             @foreach($proposal->items as $pItem)
-                            <div class="d-flex justify-content-between py-1">
-                                <span>{{ $pItem->item_title }} (Qty: {{ $pItem->quantity }})</span>
-                                <span class="fw-semibold">₹{{ number_format($pItem->line_total, 2) }}</span>
+                            <div class="d-flex justify-content-between gap-2 py-1">
+                                <span>{{ $pItem->item_title }} <span class="text-muted">(Qty: {{ (int) $pItem->quantity }})</span></span>
+                                <span class="fw-semibold flex-shrink-0">{{ $curSymbol }}{{ number_format((float) $pItem->line_total, 2) }}</span>
                             </div>
                             @endforeach
-                            <div class="d-flex justify-content-between border-top pt-1 fw-bold text-dark">
-                                <span>Total Amount:</span>
-                                <span>₹{{ number_format($proposal->total_amount, 2) }}</span>
+                            @if((float) $proposal->discount_amount > 0)
+                            <div class="d-flex justify-content-between py-1 text-success">
+                                <span>Discount</span>
+                                <span>-{{ $curSymbol }}{{ number_format((float) $proposal->discount_amount, 2) }}</span>
+                            </div>
+                            @endif
+                            @if((float) $proposal->tax_amount > 0)
+                            <div class="d-flex justify-content-between py-1 text-muted">
+                                <span>Tax / GST</span>
+                                <span>+{{ $curSymbol }}{{ number_format((float) $proposal->tax_amount, 2) }}</span>
+                            </div>
+                            @endif
+                            <div class="d-flex justify-content-between border-top mt-1 pt-2 fw-bold text-dark">
+                                <span>Total Amount</span>
+                                <span>{{ $curSymbol }}{{ number_format((float) $proposal->total_amount, 2) }}</span>
                             </div>
                         </div>
 
-                        <div class="d-flex align-items-center justify-content-between mt-2 pt-2 border-top">
+                        <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mt-2 pt-2 border-top">
                             <span class="small text-muted">
                                 @if($proposal->approved_at)
                                     Approved by {{ $proposal->approver?->name ?? 'Admin' }} on {{ $proposal->approved_at->format('M d, Y') }}
                                 @else
                                     <span class="text-warning-emphasis"><i class="fa-solid fa-shield-halved me-1"></i>Requires human sign-off</span>
+                                @endif
+                                @if($proposal->valid_until)
+                                    &bull; Valid until {{ $proposal->valid_until->format('M d, Y') }}
                                 @endif
                             </span>
 
@@ -581,12 +677,12 @@
                                 @if(!$proposal->approved_at)
                                 <form action="{{ route('admin.leads.proposals.approve', [$lead->id, $proposal->id]) }}" method="POST">
                                     @csrf
-                                    <button type="submit" class="btn btn-sm btn-success">
+                                    <button type="submit" class="btn btn-sm btn-success" style="border-radius: 8px;">
                                         <i class="fa-solid fa-check me-1"></i> Approve Proposal
                                     </button>
                                 </form>
                                 @else
-                                <span class="badge bg-light text-secondary small">
+                                <span class="badge bg-light text-secondary border small">
                                     Token: {{ Str::limit($proposal->public_view_token, 16) }}
                                 </span>
                                 @endif
@@ -594,66 +690,95 @@
                         </div>
                     </div>
                     @empty
-                    <div class="text-center text-muted py-3 small mb-3">No proposal created for this prospect yet.</div>
+                    <div class="text-center text-muted py-3 small mb-3 bg-light rounded-3 border">No proposal created for this prospect yet.</div>
                     @endforelse
 
-                    <div class="border-top pt-3">
+                    <div class="border-top pt-3 mt-2">
                         <h6 class="fw-bold text-dark small text-uppercase mb-3"><i class="fa-solid fa-plus-circle me-1 text-primary"></i>Draft New Quotation</h6>
-                        <form action="{{ route('admin.leads.proposals.store', $lead->id) }}" method="POST">
+
+                        @if($services->isEmpty())
+                            <div class="alert alert-warning small mb-0">
+                                <i class="fa-solid fa-triangle-exclamation me-1"></i>
+                                Add at least one active service in <strong>Services</strong> before creating a proposal draft.
+                            </div>
+                        @else
+                        <form action="{{ route('admin.leads.proposals.store', $lead->id) }}" method="POST" id="proposalDraftForm">
                             @csrf
                             <div class="row g-2 mb-2">
                                 <div class="col-12 col-md-8">
-                                    <label class="form-label small text-muted mb-1">Proposal Title</label>
-                                    <input type="text" name="title" class="form-control form-control-sm" value="Digital Modernization Package — {{ $lead->business_name }}" required>
+                                    <label class="form-label small fw-semibold text-muted mb-1">Proposal Title</label>
+                                    <input type="text" name="title" class="form-control form-control-sm"
+                                           value="{{ old('title', 'Digital Modernization Package — ' . $lead->business_name) }}" required>
                                 </div>
                                 <div class="col-12 col-md-4">
-                                    <label class="form-label small text-muted mb-1">Currency</label>
-                                    <select name="currency" class="form-select form-select-sm">
-                                        <option value="INR" selected>INR (₹)</option>
-                                        <option value="USD">USD ($)</option>
+                                    <label class="form-label small fw-semibold text-muted mb-1">Currency</label>
+                                    <select name="currency" id="proposalCurrency" class="form-select form-select-sm">
+                                        <option value="INR" {{ old('currency', 'INR') === 'INR' ? 'selected' : '' }}>INR (₹)</option>
+                                        <option value="USD" {{ old('currency') === 'USD' ? 'selected' : '' }}>USD ($)</option>
                                     </select>
                                 </div>
                             </div>
 
                             <div class="row g-2 mb-2">
                                 <div class="col-12 col-md-6">
-                                    <label class="form-label small text-muted mb-1">Select Catalog Service</label>
+                                    <label class="form-label small fw-semibold text-muted mb-1">Select Catalog Service</label>
                                     <select name="service_id" class="form-select form-select-sm" required>
                                         @foreach($services as $s)
-                                            <option value="{{ $s->id }}">{{ $s->title }}</option>
+                                            <option value="{{ $s->id }}" {{ (string) old('service_id') === (string) $s->id ? 'selected' : '' }}>{{ $s->title }}</option>
                                         @endforeach
                                     </select>
                                 </div>
                                 <div class="col-6 col-md-3">
-                                    <label class="form-label small text-muted mb-1">Tier / Plan</label>
-                                    <select name="plan_id" class="form-select form-select-sm">
-                                        <option value="">None / Custom</option>
+                                    <label class="form-label small fw-semibold text-muted mb-1">Tier / Plan</label>
+                                    <select name="plan_id" id="proposalPlanSelect" class="form-select form-select-sm">
+                                        <option value="" data-price="">None / Custom</option>
                                         @foreach($plans as $p)
-                                            <option value="{{ $p->id }}">{{ $p->name }} (₹{{ $p->price }})</option>
+                                            @php
+                                                $pNoComma = str_replace(',', '', trim((string) ($p->price ?? '')));
+                                                $pNumeric = preg_match('/\d+(?:\.\d+)?/', $pNoComma, $pm) ? (float) $pm[0] : 0;
+                                            @endphp
+                                            <option value="{{ $p->id }}" data-price="{{ $pNumeric > 0 ? $pNumeric : '' }}" {{ (string) old('plan_id') === (string) $p->id ? 'selected' : '' }}>
+                                                {{ $p->name }}{{ $pNumeric > 0 ? ' (₹' . number_format($pNumeric) . ')' : '' }}
+                                            </option>
                                         @endforeach
                                     </select>
                                 </div>
                                 <div class="col-6 col-md-3">
-                                    <label class="form-label small text-muted mb-1">Price (₹)</label>
-                                    <input type="number" name="unit_price" class="form-control form-control-sm" value="15000" min="0" required>
+                                    <label class="form-label small fw-semibold text-muted mb-1" id="unitPriceLabel">Price (₹)</label>
+                                    <input type="number" step="0.01" name="unit_price" id="proposalUnitPrice" class="form-control form-control-sm"
+                                           value="{{ old('unit_price', 15000) }}" min="0" required>
                                 </div>
                             </div>
 
-                            <div class="row g-2 mb-3">
+                            <div class="row g-2 mb-2">
                                 <div class="col-6">
-                                    <label class="form-label small text-muted mb-1">Discount (₹)</label>
-                                    <input type="number" name="discount_amount" class="form-control form-control-sm" value="0" min="0">
+                                    <label class="form-label small fw-semibold text-muted mb-1" id="discountLabel">Discount (₹)</label>
+                                    <input type="number" step="0.01" name="discount_amount" id="proposalDiscount" class="form-control form-control-sm"
+                                           value="{{ old('discount_amount', 0) }}" min="0">
                                 </div>
                                 <div class="col-6">
-                                    <label class="form-label small text-muted mb-1">Tax / GST (₹)</label>
-                                    <input type="number" name="tax_amount" class="form-control form-control-sm" value="0" min="0">
+                                    <label class="form-label small fw-semibold text-muted mb-1" id="taxLabel">Tax / GST (₹)</label>
+                                    <input type="number" step="0.01" name="tax_amount" id="proposalTax" class="form-control form-control-sm"
+                                           value="{{ old('tax_amount', 0) }}" min="0">
                                 </div>
                             </div>
 
-                            <button type="submit" class="btn btn-sm btn-primary w-100" style="background: var(--accent); border-color: var(--accent);">
+                            <div class="mb-3">
+                                <label class="form-label small fw-semibold text-muted mb-1">Terms &amp; Conditions (Optional)</label>
+                                <textarea name="terms" rows="2" class="form-control form-control-sm"
+                                          placeholder="Leave blank for default 50% advance milestone terms...">{{ old('terms') }}</textarea>
+                            </div>
+
+                            <div class="proposal-total-preview">
+                                <span class="fw-semibold">Estimated Grand Total</span>
+                                <span class="fw-bold fs-6" id="proposalGrandTotal">₹15,000.00</span>
+                            </div>
+
+                            <button type="submit" id="proposalSubmitBtn" class="btn btn-sm btn-primary w-100 py-2" style="background: var(--accent); border-color: var(--accent); border-radius: 9px;">
                                 <i class="fa-solid fa-file-pen me-1"></i> Generate Draft Proposal
                             </button>
                         </form>
+                        @endif
                     </div>
                 </div>
             </div>
@@ -680,5 +805,58 @@
             });
         });
     });
+
+    // Live Proposal Draft Calculator & Plan Price Auto-Fill
+    (function () {
+        const curEl = document.getElementById('proposalCurrency');
+        const planEl = document.getElementById('proposalPlanSelect');
+        const priceEl = document.getElementById('proposalUnitPrice');
+        const discEl = document.getElementById('proposalDiscount');
+        const taxEl = document.getElementById('proposalTax');
+        const totalEl = document.getElementById('proposalGrandTotal');
+        const priceLbl = document.getElementById('unitPriceLabel');
+        const discLbl = document.getElementById('discountLabel');
+        const taxLbl = document.getElementById('taxLabel');
+        const formEl = document.getElementById('proposalDraftForm');
+        const submitBtn = document.getElementById('proposalSubmitBtn');
+
+        if (!totalEl || !priceEl) return;
+
+        function updateTotal() {
+            const sym = curEl && curEl.value === 'USD' ? '$' : '₹';
+            if (priceLbl) priceLbl.textContent = 'Price (' + sym + ')';
+            if (discLbl) discLbl.textContent = 'Discount (' + sym + ')';
+            if (taxLbl) taxLbl.textContent = 'Tax / GST (' + sym + ')';
+
+            const price = Math.max(0, parseFloat(priceEl.value) || 0);
+            const disc = Math.max(0, parseFloat(discEl?.value) || 0);
+            const tax = Math.max(0, parseFloat(taxEl?.value) || 0);
+            const grand = Math.max(0, price - disc + tax);
+            totalEl.textContent = sym + grand.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+
+        planEl?.addEventListener('change', function () {
+            const opt = planEl.options[planEl.selectedIndex];
+            const planPrice = opt?.getAttribute('data-price');
+            if (planPrice && parseFloat(planPrice) > 0) {
+                priceEl.value = planPrice;
+            }
+            updateTotal();
+        });
+
+        [curEl, priceEl, discEl, taxEl].forEach(function (el) {
+            el?.addEventListener('input', updateTotal);
+            el?.addEventListener('change', updateTotal);
+        });
+
+        formEl?.addEventListener('submit', function () {
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i> Generating Draft...';
+            }
+        });
+
+        updateTotal();
+    })();
 </script>
 @endpush
