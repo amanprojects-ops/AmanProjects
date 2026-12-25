@@ -181,7 +181,7 @@ class OpportunityAnalysisEngine
                     'service_slug'     => $webSvc->slug,
                     'plan_id'          => $plan?->id,
                     'plan_name'        => $plan?->name ?? 'Standard',
-                    'standard_price'   => $plan?->price ?? 15000,
+                    'standard_price'   => $this->normalizePlanPrice($plan?->price, 15000),
                     'priority'         => 'high',
                     'rationale'        => 'Modern mobile-responsive web platform with SSL, high performance, and SEO optimization.',
                 ];
@@ -203,7 +203,7 @@ class OpportunityAnalysisEngine
                     'service_slug'     => $appSvc->slug,
                     'plan_id'          => $plan?->id,
                     'plan_name'        => $plan?->name ?? 'Standard',
-                    'standard_price'   => $plan?->price ?? 35000,
+                    'standard_price'   => $this->normalizePlanPrice($plan?->price, 35000),
                     'priority'         => $appScore >= 60 ? 'high' : 'medium',
                     'rationale'        => 'Custom Android/iOS cross-platform mobile application with push notification and booking engine.',
                 ];
@@ -225,7 +225,7 @@ class OpportunityAnalysisEngine
                     'service_slug'     => $seoSvc->slug,
                     'plan_id'          => $plan?->id,
                     'plan_name'        => $plan?->name ?? 'Growth',
-                    'standard_price'   => $plan?->price ?? 10000,
+                    'standard_price'   => $this->normalizePlanPrice($plan?->price, 10000),
                     'priority'         => 'medium',
                     'rationale'        => 'Local Google Map Pack optimization, schema structured data, and review acquisition campaigns.',
                 ];
@@ -233,6 +233,23 @@ class OpportunityAnalysisEngine
         }
 
         return $recommendations;
+    }
+
+    protected function normalizePlanPrice(mixed $raw, float $fallback): float
+    {
+        if (is_int($raw) || is_float($raw)) {
+            return (float) $raw > 0 ? (float) $raw : $fallback;
+        }
+        if (is_string($raw)) {
+            $cleaned = str_replace(',', '', trim($raw));
+            if (preg_match('/\d+(?:\.\d+)?/', $cleaned, $m)) {
+                $val = (float) $m[0];
+                if ($val > 0) {
+                    return $val;
+                }
+            }
+        }
+        return $fallback;
     }
 
     protected function buildExecutiveSummary(Lead $lead, int $overall, int $web, int $app, int $seo, int $brand): string
