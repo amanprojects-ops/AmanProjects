@@ -743,6 +743,73 @@
     <!-- Global Image Cropper Modal -->
     @include('admin.partials.image-cropper-modal')
 
+    <!-- Live Call Reminder Toast Stack -->
+    <div id="callReminderToastStack" style="position:fixed;bottom:18px;right:18px;z-index:2200;display:flex;flex-direction:column;gap:10px;max-width:340px;width:calc(100% - 36px);"></div>
+    <script>
+        (function () {
+            const stack = document.getElementById('callReminderToastStack');
+            const badge = document.getElementById('sidebarDueCallsBadge');
+            const endpoint = "{{ route('admin.call-schedules.due-reminders') }}";
+            const storageKey = 'gms_dismissed_call_reminders';
+
+            function getDismissed() {
+                try { return JSON.parse(sessionStorage.getItem(storageKey) || '[]'); } catch (e) { return []; }
+            }
+            function addDismissed(id) {
+                const list = getDismissed();
+                if (!list.includes(id)) list.push(id);
+                try { sessionStorage.setItem(storageKey, JSON.stringify(list)); } catch (e) {}
+            }
+            function esc(str) {
+                const d = document.createElement('div');
+                d.textContent = str == null ? '' : String(str);
+                return d.innerHTML;
+            }
+
+            async function pollReminders() {
+                try {
+                    const resp = await fetch(endpoint, { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' });
+                    if (!resp.ok) return;
+                    const data = await resp.json();
+                    if (badge) {
+                        const c = Number(data.badge_count) || 0;
+                        badge.textContent = c;
+                        badge.style.display = c > 0 ? '' : 'none';
+                    }
+                    if (!stack || !Array.isArray(data.reminders)) return;
+                    const dismissed = getDismissed();
+                    data.reminders.forEach(function (r) {
+                        if (dismissed.includes(r.id) || document.getElementById('call-rem-' + r.id)) return;
+                        const box = document.createElement('div');
+                        box.id = 'call-rem-' + r.id;
+                        box.style.cssText = 'background:#fff;border:1px solid ' + (r.is_overdue ? '#fca5a5' : '#c7d2fe') + ';border-left:4px solid ' + (r.is_overdue ? '#dc2626' : '#4f46e5') + ';border-radius:12px;padding:12px 14px;box-shadow:0 12px 30px rgba(15,23,42,0.18);font-size:12.5px;';
+                        box.innerHTML =
+                            '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:4px;">' +
+                                '<strong style="color:#0f172a;">' + (r.is_overdue ? '⏰ Overdue Call' : '📞 Call Reminder') + '</strong>' +
+                                '<button type="button" data-dismiss="' + r.id + '" style="border:none;background:transparent;color:#64748b;cursor:pointer;font-size:16px;line-height:1;">&times;</button>' +
+                            '</div>' +
+                            '<div style="font-weight:700;color:#1e293b;">' + esc(r.business_name) + '</div>' +
+                            '<div style="color:#64748b;font-size:11.5px;margin-bottom:6px;">' + esc(r.scheduled_at) + (r.phone ? ' · ' + esc(r.phone) : '') + '</div>' +
+                            (r.notes ? '<div style="color:#334155;font-size:11.5px;background:#f8fafc;padding:5px 8px;border-radius:6px;margin-bottom:8px;">' + esc(r.notes) + '</div>' : '') +
+                            '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
+                                (r.tel_href ? '<a href="' + esc(r.tel_href) + '" style="padding:4px 9px;border-radius:7px;background:#4f46e5;color:#fff;text-decoration:none;font-weight:600;font-size:11px;">Call Now</a>' : '') +
+                                (r.whatsapp_url ? '<a href="' + esc(r.whatsapp_url) + '" target="_blank" rel="noopener" style="padding:4px 9px;border-radius:7px;background:#16a34a;color:#fff;text-decoration:none;font-weight:600;font-size:11px;">WhatsApp</a>' : '') +
+                                '<a href="' + esc(r.lead_url) + '" style="padding:4px 9px;border-radius:7px;background:#f1f5f9;color:#334155;text-decoration:none;font-weight:600;font-size:11px;">Open Lead</a>' +
+                            '</div>';
+                        box.querySelector('[data-dismiss]')?.addEventListener('click', function () {
+                            addDismissed(r.id);
+                            box.remove();
+                        });
+                        stack.appendChild(box);
+                    });
+                } catch (e) {}
+            }
+
+            pollReminders();
+            setInterval(pollReminders, 60000);
+        })();
+    </script>
+
     @stack('scripts')
 </body>
 </html>
