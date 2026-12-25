@@ -1,0 +1,121 @@
+package com.amanprojects.crm.core
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
+import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
+import com.amanprojects.crm.R
+import java.io.File
+
+object UiUtils {
+
+    fun isTablet(context: Context): Boolean {
+        return context.resources.configuration.smallestScreenWidthDp >= 600
+    }
+
+    fun gridSpan(context: Context, tabletSpan: Int = 2): Int {
+        return if (isTablet(context)) tabletSpan else 1
+    }
+
+    fun dial(context: Context, phone: String?) {
+        val clean = phone?.trim().orEmpty()
+        if (clean.isEmpty()) {
+            Toast.makeText(context, "Phone number not available", Toast.LENGTH_SHORT).show()
+            return
+        }
+        try {
+            context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${clean.replace(" ", "")}")))
+        } catch (_: Exception) {
+            Toast.makeText(context, "No dialer app found", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    fun openWhatsApp(context: Context, whatsappUrl: String?, fallbackPhone: String? = null) {
+        val target = when {
+            !whatsappUrl.isNullOrBlank() -> whatsappUrl
+            !fallbackPhone.isNullOrBlank() -> {
+                val digits = fallbackPhone.filter { it.isDigit() }
+                if (digits.length == 10) "https://wa.me/91$digits" else if (digits.length >= 11) "https://wa.me/$digits" else ""
+            }
+            else -> ""
+        }
+        if (target.isEmpty()) {
+            Toast.makeText(context, "Valid WhatsApp number not available", Toast.LENGTH_SHORT).show()
+            return
+        }
+        openUrl(context, target)
+    }
+
+    fun sendEmail(context: Context, email: String?, subject: String = "") {
+        val clean = email?.trim().orEmpty()
+        if (clean.isEmpty()) {
+            Toast.makeText(context, "Email address not available", Toast.LENGTH_SHORT).show()
+            return
+        }
+        try {
+            val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:$clean")).apply {
+                if (subject.isNotBlank()) putExtra(Intent.EXTRA_SUBJECT, subject)
+            }
+            context.startActivity(intent)
+        } catch (_: Exception) {
+            Toast.makeText(context, "No email app found", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    fun openUrl(context: Context, url: String?) {
+        var clean = url?.trim().orEmpty()
+        if (clean.isEmpty()) {
+            Toast.makeText(context, "URL not available", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (!clean.startsWith("http://") && !clean.startsWith("https://")) {
+            clean = "https://$clean"
+        }
+        try {
+            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(clean)))
+        } catch (_: Exception) {
+            Toast.makeText(context, "Cannot open link", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    fun openPdf(context: Context, file: File) {
+        try {
+            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, "application/pdf")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            context.startActivity(Intent.createChooser(intent, "Open Audit PDF"))
+        } catch (_: Exception) {
+            SweetDialog.warning(context, "No PDF Viewer", "Audit PDF saved at:\n${file.name}\n\nPlease install a PDF viewer app to open it.")
+        }
+    }
+
+    fun copyToClipboard(context: Context, label: String, text: String) {
+        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        cm.setPrimaryClip(ClipData.newPlainText(label, text))
+        Toast.makeText(context, "$label copied", Toast.LENGTH_SHORT).show()
+    }
+
+    fun statusColor(context: Context, status: String): Int {
+        return when (status.lowercase()) {
+            "won", "approved", "completed" -> ContextCompat.getColor(context, R.color.status_success)
+            "lost", "missed", "cancelled", "disqualified", "urgent" -> ContextCompat.getColor(context, R.color.status_danger)
+            "pending", "proposal_sent", "rescheduled", "high" -> ContextCompat.getColor(context, R.color.status_warning)
+            "analyzed", "verified", "contacted" -> ContextCompat.getColor(context, R.color.brand_accent)
+            else -> ContextCompat.getColor(context, R.color.brand_primary)
+        }
+    }
+
+    fun prettyLabel(raw: String?): String {
+        if (raw.isNullOrBlank()) return ""
+        return raw.replace('_', ' ').replace('-', ' ')
+            .split(' ')
+            .filter { it.isNotBlank() }
+            .joinToString(" ") { w -> w.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() } }
+    }
+}
