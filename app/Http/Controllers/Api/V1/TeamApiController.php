@@ -74,10 +74,16 @@ class TeamApiController extends Controller
         ]);
 
         $roleIds = $this->filterAssignableRoleIds($validated['role_ids'], $request->user());
+        if (empty($roleIds)) {
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'You do not have permission to assign the selected role(s). Choose Admin, Sales Manager, or Staff.',
+            ], 422);
+        }
         $data = [
             'name'     => $validated['name'],
             'email'    => strtolower(trim($validated['email'])),
-            'password' => Hash::make($validated['password']),
+            'password' => $validated['password'],
         ];
         if (Schema::hasColumn('users', 'phone')) {
             $data['phone'] = $validated['phone'] ?? null;
@@ -112,12 +118,18 @@ class TeamApiController extends Controller
         ]);
 
         $roleIds = $this->filterAssignableRoleIds($validated['role_ids'], $request->user(), $user);
+        if (empty($roleIds)) {
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'At least one assignable role must remain selected.',
+            ], 422);
+        }
         $data = [
             'name'  => $validated['name'],
             'email' => strtolower(trim($validated['email'])),
         ];
         if (!empty($validated['password'])) {
-            $data['password'] = Hash::make($validated['password']);
+            $data['password'] = $validated['password'];
         }
         if (Schema::hasColumn('users', 'phone')) {
             $data['phone'] = $validated['phone'] ?? null;
@@ -179,17 +191,33 @@ class TeamApiController extends Controller
     {
         $this->ensureAdminPermission($request, 'roles.manage');
 
+        // Guarantee every canonical feature permission exists even if seeder wasn't re-run after pull
+        foreach (\Database\Seeders\RolePermissionSeeder::catalog() as $permName => $permDesc) {
+            Permission::firstOrCreate(
+                ['name' => $permName],
+                ['description' => $permDesc]
+            );
+        }
+
         $roles = Role::with('permissions:id,name,description')->withCount('users')->orderBy('id')->get()->map(fn (Role $r) => [
-            'id'          => $r->id,
-            'name'        => $r->name,
-            'description' => $r->description ?? '',
-            'users_count' => (int) $r->users_count,
-            'is_system'   => in_array($r->name, self::SYSTEM_ROLES, true),
-            'permissions' => $r->permissions->pluck('id')->values(),
+            'id'               => $r->id,
+            'name'             => $r->name,
+            'description'      => $r->description ?? '',
+            'users_count'      => (int) $r->users_count,
+            'is_system'        => in_array($r->name, self::SYSTEM_ROLES, true),
+            'permissions'      => $r->permissions->pluck('id')->values(),
             'permission_names' => $r->permissions->pluck('name')->values(),
         ])->values();
 
-        $permissions = Permission::orderBy('name')->get(['id', 'name', 'description']);
+        $permissions = Permission::orderBy('name')->get(['id', 'name', 'description'])->map(function (Permission $p) {
+            $prefix = explode('.', $p->name)[0] ?? 'general';
+            return [
+                'id'          => $p->id,
+                'name'        => $p->name,
+                'description' => $p->description ?? '',
+                'group'       => $this->groupLabel($prefix),
+            ];
+        })->values();
 
         return response()->json([
             'status' => 'success',
@@ -198,6 +226,23 @@ class TeamApiController extends Controller
                 'permissions' => $permissions,
             ],
         ]);
+    }
+
+    private function groupLabel(string $prefix): string
+    {
+        return match ($prefix) {
+            'dashboard', 'reports', 'logs' => 'Dashboard & Reports',
+            'leads'                        => 'Leads Pipeline & Audits',
+            'calls'                        => 'Call Schedules & Reminders',
+            'contacts'                     => 'Contact Inquiries',
+            'content', 'projects', 'posts', 'services', 'plans',
+            'testimonials', 'videos', 'media', 'skills', 'social_links'
+                                           => 'Website & CMS Content',
+            'notifications'                => 'Notifications & Push',
+            'users', 'roles', 'api_tokens', 'settings', 'profile'
+                                           => 'Team, Security & Settings',
+            default                        => 'General',
+        };
     }
 
     public function rolesStore(Request $request): JsonResponse
