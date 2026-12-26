@@ -47,19 +47,15 @@ class RolesActivity : AppCompatActivity() {
         binding.rvItems.layoutManager = GridLayoutManager(this, UiUtils.gridSpan(this, 2))
         binding.rvItems.adapter = adapter
 
-        binding.swipeRefresh.setOnRefreshListener { loadRoles() }
+        binding.swipeRefresh.setOnRefreshListener { loadRoles(fromSwipe = true) }
         binding.fabAdd.setOnClickListener { showRoleDialog(null) }
 
-        loadRoles()
+        loadRoles(fromSwipe = false)
     }
 
-    private var isFirstLoad = true
-
-    private fun loadRoles() {
-        if (isFirstLoad) LoadingHelper.show(binding.pageLoader.root, "Loading roles & permissions...")
-        else binding.swipeRefresh.isRefreshing = true
+    private fun loadRoles(fromSwipe: Boolean = false) {
+        if (!fromSwipe) LoadingHelper.show(binding.pageLoader.root, "Loading roles & permissions...")
         ApiClient.get(this, AppConfig.API_ROLES) { res ->
-            isFirstLoad = false
             LoadingHelper.hide(binding.pageLoader.root)
             binding.swipeRefresh.isRefreshing = false
             if (!res.ok) {

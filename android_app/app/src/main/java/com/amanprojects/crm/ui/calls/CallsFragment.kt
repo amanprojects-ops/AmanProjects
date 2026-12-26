@@ -67,24 +67,19 @@ class CallsFragment : Fragment() {
             binding.chipGroupCalls.addView(chip)
         }
 
-        binding.swipeRefresh.setOnRefreshListener { loadCalls() }
+        binding.swipeRefresh.setOnRefreshListener { loadCalls(fromSwipe = true) }
         binding.fabAddCall.setOnClickListener { loadLeadOptionsAndShowCreate() }
 
-        loadCalls()
+        loadCalls(fromSwipe = false)
     }
 
-    private var isFirstLoad = true
-
-    private fun loadCalls() {
+    private fun loadCalls(fromSwipe: Boolean = false) {
         val ctx = context ?: return
-        if (isFirstLoad) {
+        if (!fromSwipe) {
             LoadingHelper.show(binding.pageLoader.root, "Loading call schedules...")
-        } else {
-            binding.swipeRefresh.isRefreshing = true
         }
         ApiClient.get(ctx, "${AppConfig.API_CALL_SCHEDULES}?filter=$currentFilter") { res ->
             val b = _binding ?: return@get
-            isFirstLoad = false
             LoadingHelper.hide(b.pageLoader.root)
             b.swipeRefresh.isRefreshing = false
             if (!res.ok) {

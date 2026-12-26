@@ -5,32 +5,27 @@ import android.widget.TextView
 import com.amanprojects.crm.R
 
 /**
- * Reusable smooth fade-in / fade-out page loader overlay helper.
+ * Guaranteed-visible, race-free page loader overlay helper.
+ * Draws synchronously on top of all cards/FABs (alpha = 1f, bringToFront, translationZ = 32dp)
+ * so fast API responses and reduced-animation devices never miss it, and hide() can never be overridden.
  */
 object LoadingHelper {
     fun show(overlay: View?, message: String = "Loading...") {
         if (overlay == null) return
-        overlay.findViewById<TextView>(R.id.tvLoadingMessage)?.text = message
         overlay.animate().cancel()
-        if (overlay.visibility != View.VISIBLE) {
-            overlay.alpha = 0f
-            overlay.visibility = View.VISIBLE
-            overlay.animate().alpha(1f).setDuration(140).start()
-        } else {
-            overlay.alpha = 1f
-        }
+        overlay.findViewById<TextView>(R.id.tvLoadingMessage)?.text = message
+        overlay.alpha = 1f
+        overlay.translationZ = 32f * overlay.resources.displayMetrics.density
+        overlay.visibility = View.VISIBLE
+        overlay.bringToFront()
+        overlay.requestLayout()
+        overlay.invalidate()
     }
 
     fun hide(overlay: View?) {
-        if (overlay == null || overlay.visibility != View.VISIBLE) return
+        if (overlay == null) return
         overlay.animate().cancel()
-        overlay.animate()
-            .alpha(0f)
-            .setDuration(160)
-            .withEndAction {
-                overlay.visibility = View.GONE
-                overlay.alpha = 1f
-            }
-            .start()
+        overlay.visibility = View.GONE
+        overlay.alpha = 1f
     }
 }

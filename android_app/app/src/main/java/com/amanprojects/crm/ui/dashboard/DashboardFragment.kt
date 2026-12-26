@@ -81,47 +81,60 @@ class DashboardFragment : Fragment() {
 
         renderFeatureCards()
 
-        binding.swipeRefresh.setOnRefreshListener { loadAll() }
-        loadAll()
+        binding.swipeRefresh.setOnRefreshListener { loadAll(fromSwipe = true) }
+        loadAll(fromSwipe = false)
     }
 
-    private var isFirstLoad = true
+    private var pendingDashboardCalls = 0
 
-    private fun loadAll() {
+    private fun loadAll(fromSwipe: Boolean = false) {
         val ctx = context ?: return
-        if (isFirstLoad) {
+        pendingDashboardCalls = 2
+        if (!fromSwipe) {
             LoadingHelper.show(binding.pageLoader.root, "Loading dashboard...")
-        } else {
-            binding.swipeRefresh.isRefreshing = true
+        }
+
+        val finishOne = {
+            val b = _binding
+            if (b != null) {
+                pendingDashboardCalls = (pendingDashboardCalls - 1).coerceAtLeast(0)
+                if (pendingDashboardCalls == 0) {
+                    LoadingHelper.hide(b.pageLoader.root)
+                    b.swipeRefresh.isRefreshing = false
+                }
+            }
         }
 
         ApiClient.get(ctx, AppConfig.API_DASHBOARD) { res ->
             val b = _binding ?: return@get
-            isFirstLoad = false
-            LoadingHelper.hide(b.pageLoader.root)
-            b.swipeRefresh.isRefreshing = false
             if (!res.ok) {
                 b.tvOnlineBadge.text = "● OFFLINE"
                 b.tvOnlineBadge.setBackgroundResource(R.drawable.bg_circle_rose_soft)
                 b.tvOnlineBadge.setTextColor(ContextCompat.getColor(ctx, R.color.status_danger))
+                finishOne()
                 return@get
             }
             b.tvOnlineBadge.text = "● LIVE"
             b.tvOnlineBadge.setBackgroundResource(R.drawable.bg_circle_emerald_soft)
             b.tvOnlineBadge.setTextColor(ContextCompat.getColor(ctx, R.color.status_success))
 
-            val data = res.json?.optJSONObject("data") ?: return@get
-            renderKpis(data.optJSONObject("kpis") ?: JSONObject())
-            renderDueCalls(data.optJSONArray("due_reminders") ?: JSONArray())
-            renderContentCounts(data.optJSONObject("content_counts") ?: JSONObject())
-            renderRecentLeads(data.optJSONArray("recent_leads") ?: JSONArray())
-            renderRecentContacts(data.optJSONArray("recent_contacts") ?: JSONArray())
+            val data = res.json?.optJSONObject("data")
+            if (data != null) {
+                renderKpis(data.optJSONObject("kpis") ?: JSONObject())
+                renderDueCalls(data.optJSONArray("due_reminders") ?: JSONArray())
+                renderContentCounts(data.optJSONObject("content_counts") ?: JSONObject())
+                renderRecentLeads(data.optJSONArray("recent_leads") ?: JSONArray())
+                renderRecentContacts(data.optJSONArray("recent_contacts") ?: JSONArray())
+            }
+            finishOne()
         }
 
         ApiClient.get(ctx, AppConfig.API_SERVICES) { res ->
-            if (_binding == null || !res.ok) return@get
-            val services = res.json?.optJSONObject("data")?.optJSONArray("services") ?: JSONArray()
-            renderServices(services)
+            if (_binding != null && res.ok) {
+                val services = res.json?.optJSONObject("data")?.optJSONArray("services") ?: JSONArray()
+                renderServices(services)
+            }
+            finishOne()
         }
     }
 

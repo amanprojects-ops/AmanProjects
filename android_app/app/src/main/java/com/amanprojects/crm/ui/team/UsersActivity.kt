@@ -47,19 +47,15 @@ class UsersActivity : AppCompatActivity() {
         binding.rvItems.layoutManager = GridLayoutManager(this, UiUtils.gridSpan(this, 2))
         binding.rvItems.adapter = adapter
 
-        binding.swipeRefresh.setOnRefreshListener { loadUsers() }
+        binding.swipeRefresh.setOnRefreshListener { loadUsers(fromSwipe = true) }
         binding.fabAdd.setOnClickListener { showUserDialog(null) }
 
-        loadUsers()
+        loadUsers(fromSwipe = false)
     }
 
-    private var isFirstLoad = true
-
-    private fun loadUsers() {
-        if (isFirstLoad) LoadingHelper.show(binding.pageLoader.root, "Loading team members...")
-        else binding.swipeRefresh.isRefreshing = true
+    private fun loadUsers(fromSwipe: Boolean = false) {
+        if (!fromSwipe) LoadingHelper.show(binding.pageLoader.root, "Loading team members...")
         ApiClient.get(this, AppConfig.API_USERS) { res ->
-            isFirstLoad = false
             LoadingHelper.hide(binding.pageLoader.root)
             binding.swipeRefresh.isRefreshing = false
             if (!res.ok) {

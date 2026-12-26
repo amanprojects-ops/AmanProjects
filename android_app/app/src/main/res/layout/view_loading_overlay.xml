@@ -4,20 +4,23 @@
     android:id="@+id/loadingOverlayRoot"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#660F172A"
+    android:background="#800F172A"
     android:clickable="true"
-    android:elevation="12dp"
+    android:elevation="32dp"
     android:focusable="true"
+    android:translationZ="32dp"
     android:visibility="gone">
 
     <com.google.android.material.card.MaterialCardView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="center"
-        android:minWidth="168dp"
+        android:minWidth="196dp"
         app:cardBackgroundColor="@color/surface_card"
-        app:cardCornerRadius="18dp"
-        app:cardElevation="8dp">
+        app:cardCornerRadius="20dp"
+        app:cardElevation="16dp"
+        app:strokeColor="@color/divider_color"
+        app:strokeWidth="1dp">
 
         <LinearLayout
             android:layout_width="wrap_content"
@@ -27,10 +30,24 @@
             android:paddingHorizontal="28dp"
             android:paddingVertical="22dp">
 
-            <ProgressBar
-                android:layout_width="38dp"
-                android:layout_height="38dp"
-                android:indeterminateTint="@color/brand_primary" />
+            <FrameLayout
+                android:layout_width="52dp"
+                android:layout_height="52dp">
+
+                <ProgressBar
+                    android:layout_width="52dp"
+                    android:layout_height="52dp"
+                    android:layout_gravity="center"
+                    android:indeterminate="true"
+                    android:indeterminateTint="@color/brand_primary" />
+
+                <ImageView
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:layout_gravity="center"
+                    android:contentDescription="Loading"
+                    android:src="@drawable/ap_logo" />
+            </FrameLayout>
 
             <TextView
                 android:id="@+id/tvLoadingMessage"
@@ -40,8 +57,17 @@
                 android:gravity="center"
                 android:text="Loading..."
                 android:textColor="@color/text_primary"
-                android:textSize="13sp"
+                android:textSize="13.5sp"
                 android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:gravity="center"
+                android:text="Please wait"
+                android:textColor="@color/text_muted"
+                android:textSize="11sp" />
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
 </FrameLayout>

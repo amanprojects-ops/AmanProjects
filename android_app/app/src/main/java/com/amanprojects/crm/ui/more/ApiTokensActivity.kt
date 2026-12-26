@@ -43,19 +43,15 @@ class ApiTokensActivity : AppCompatActivity() {
         binding.rvItems.layoutManager = GridLayoutManager(this, UiUtils.gridSpan(this, 2))
         binding.rvItems.adapter = adapter
 
-        binding.swipeRefresh.setOnRefreshListener { loadTokens() }
+        binding.swipeRefresh.setOnRefreshListener { loadTokens(fromSwipe = true) }
         binding.fabAdd.setOnClickListener { showCreateDialog() }
 
-        loadTokens()
+        loadTokens(fromSwipe = false)
     }
 
-    private var isFirstLoad = true
-
-    private fun loadTokens() {
-        if (isFirstLoad) LoadingHelper.show(binding.pageLoader.root, "Loading API tokens...")
-        else binding.swipeRefresh.isRefreshing = true
+    private fun loadTokens(fromSwipe: Boolean = false) {
+        if (!fromSwipe) LoadingHelper.show(binding.pageLoader.root, "Loading API tokens...")
         ApiClient.get(this, AppConfig.API_TOKENS) { res ->
-            isFirstLoad = false
             LoadingHelper.hide(binding.pageLoader.root)
             binding.swipeRefresh.isRefreshing = false
             if (!res.ok) {
