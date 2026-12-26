@@ -123,7 +123,7 @@ object CallScheduleDialogHelper {
             spStatus.setSelection(STATUSES.indexOf(existing.status).coerceAtLeast(0))
         }
 
-        AlertDialog.Builder(context)
+        val dialog = AlertDialog.Builder(context)
             .setView(view)
             .setNegativeButton("Cancel", null)
             .setPositiveButton(if (existing == null) "Schedule" else "Update") { _, _ ->
@@ -159,6 +159,8 @@ object CallScheduleDialogHelper {
                     ApiClient.put(context, "${AppConfig.API_CALL_SCHEDULES}/${existing.id}", body, cb)
                 }
             }
-            .show()
+            .create()
+        dialog.show()
+        com.amanprojects.crm.core.UiUtils.applyResponsiveDialogWidth(dialog, maxWidthDp = 520, widthFraction = 0.94f)
     }
 }

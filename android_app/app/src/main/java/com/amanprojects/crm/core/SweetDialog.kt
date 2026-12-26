@@ -62,10 +62,11 @@ object SweetDialog {
         view.findViewById<ProgressBar>(R.id.sweetProgress).visibility = View.VISIBLE
         view.findViewById<View>(R.id.sweetIconContainer).setBackgroundResource(R.drawable.bg_circle_indigo_soft)
         view.findViewById<TextView>(R.id.sweetTitle).text = message
-        view.findViewById<TextView>(R.id.sweetMessage).visibility = View.GONE
+        view.findViewById<View>(R.id.sweetMessageScroll).visibility = View.GONE
         view.findViewById<View>(R.id.sweetButtonRow).visibility = View.GONE
 
         dialog.show()
+        UiUtils.applyResponsiveDialogWidth(dialog, maxWidthDp = 320, widthFraction = 0.78f)
         return dialog
     }
 
@@ -139,11 +140,15 @@ object SweetDialog {
         }
 
         titleTv.text = title
+        val msgScroll = view.findViewById<View>(R.id.sweetMessageScroll)
         if (message.isBlank()) {
-            msgTv.visibility = View.GONE
+            msgScroll.visibility = View.GONE
         } else {
-            msgTv.visibility = View.VISIBLE
+            msgScroll.visibility = View.VISIBLE
             msgTv.text = message
+            // Left-align multi-line bullet lists (e.g. Service Features, CMS Summary) for crisp readability
+            val isList = message.contains("• ") || message.lines().size >= 4
+            msgTv.gravity = if (isList) android.view.Gravity.START else android.view.Gravity.CENTER
         }
 
         btnConfirm.text = confirmText
@@ -167,6 +172,7 @@ object SweetDialog {
         iconContainer.scaleX = 0.5f
         iconContainer.scaleY = 0.5f
         dialog.show()
+        UiUtils.applyResponsiveDialogWidth(dialog, maxWidthDp = 420, widthFraction = 0.90f)
         iconContainer.animate()
             .scaleX(1f)
             .scaleY(1f)

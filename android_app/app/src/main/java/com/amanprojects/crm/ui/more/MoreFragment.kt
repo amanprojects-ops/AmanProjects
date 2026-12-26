@@ -211,7 +211,7 @@ class MoreFragment : Fragment() {
     private fun syncCallerDirectory() {
         val ctx = context ?: return
         val loading = SweetDialog.loading(ctx, "Syncing client directory...")
-        CallerIdCache.syncFromServer(ctx) { ok, count, msg ->
+        CallerIdCache.syncFromServer(ctx) { ok, _, msg ->
             loading.dismiss()
             if (ok) {
                 SweetDialog.success(ctx, "Directory Synced!", msg)

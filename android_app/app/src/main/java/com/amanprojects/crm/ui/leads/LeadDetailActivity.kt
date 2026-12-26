@@ -281,7 +281,7 @@ class LeadDetailActivity : AppCompatActivity() {
         container.addView(etTitle)
         container.addView(etDiscount)
 
-        AlertDialog.Builder(this)
+        val dialog = AlertDialog.Builder(this)
             .setTitle("Create Proposal Draft")
             .setView(container)
             .setNegativeButton("Cancel", null)
@@ -301,7 +301,9 @@ class LeadDetailActivity : AppCompatActivity() {
                     }
                 }
             }
-            .show()
+            .create()
+        dialog.show()
+        UiUtils.applyResponsiveDialogWidth(dialog, maxWidthDp = 480, widthFraction = 0.92f)
     }
 
     private fun approveProposal(proposalId: Int) {

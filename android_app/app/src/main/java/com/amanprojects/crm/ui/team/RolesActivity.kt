@@ -184,7 +184,7 @@ class RolesActivity : AppCompatActivity() {
         }
         scroll.addView(container)
 
-        AlertDialog.Builder(this)
+        val dialog = AlertDialog.Builder(this)
             .setTitle(if (existing == null) "Create New Role" else "Permissions: ${UiUtils.prettyLabel(existing.name)}")
             .setView(scroll)
             .setNegativeButton("Cancel", null)
@@ -204,7 +204,9 @@ class RolesActivity : AppCompatActivity() {
                 if (existing == null) ApiClient.post(this, AppConfig.API_ROLES, body, cb)
                 else ApiClient.put(this, "${AppConfig.API_ROLES}/${existing.id}/permissions", body, cb)
             }
-            .show()
+            .create()
+        dialog.show()
+        UiUtils.applyResponsiveDialogWidth(dialog, maxWidthDp = 560, widthFraction = 0.94f)
     }
 
     private inner class RolesAdapter : RecyclerView.Adapter<RolesAdapter.VH>() {

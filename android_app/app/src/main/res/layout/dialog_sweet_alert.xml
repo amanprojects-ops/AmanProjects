@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:layout_width="320dp"
+    android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:background="@drawable/bg_dialog_rounded"
     android:gravity="center_horizontal"
@@ -37,27 +37,36 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="16dp"
         android:gravity="center"
+        android:lineSpacingExtra="2dp"
         android:text="Title"
         android:textColor="@color/text_primary"
-        android:textSize="18sp"
+        android:textSize="19sp"
         android:textStyle="bold" />
 
-    <TextView
-        android:id="@+id/sweetMessage"
+    <ScrollView
+        android:id="@+id/sweetMessageScroll"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:gravity="center"
-        android:lineSpacingExtra="2dp"
-        android:text="Message"
-        android:textColor="@color/text_secondary"
-        android:textSize="14sp" />
+        android:layout_marginTop="10dp"
+        android:fadeScrollbars="false"
+        android:scrollbarStyle="outsideOverlay">
+
+        <TextView
+            android:id="@+id/sweetMessage"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:lineSpacingExtra="4dp"
+            android:text="Message"
+            android:textColor="@color/text_secondary"
+            android:textSize="14sp" />
+    </ScrollView>
 
     <LinearLayout
         android:id="@+id/sweetButtonRow"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="20dp"
+        android:layout_marginTop="22dp"
         android:gravity="center"
         android:orientation="horizontal">
 
@@ -65,23 +74,34 @@
             android:id="@+id/sweetBtnCancel"
             style="@style/Widget.Material3.Button.OutlinedButton"
             android:layout_width="0dp"
-            android:layout_height="44dp"
-            android:layout_marginEnd="8dp"
+            android:layout_height="46dp"
+            android:layout_marginEnd="10dp"
             android:layout_weight="1"
+            android:ellipsize="end"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:maxLines="1"
             android:text="Cancel"
             android:textAllCaps="false"
             android:textColor="@color/text_secondary"
+            android:textSize="14sp"
             app:cornerRadius="12dp"
             app:strokeColor="@color/divider_color" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/sweetBtnConfirm"
             android:layout_width="0dp"
-            android:layout_height="44dp"
+            android:layout_height="46dp"
             android:layout_weight="1"
+            android:ellipsize="end"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:maxLines="1"
             android:text="OK"
             android:textAllCaps="false"
             android:textColor="@color/white"
+            android:textSize="14sp"
+            android:textStyle="bold"
             app:backgroundTint="@color/brand_primary"
             app:cornerRadius="12dp" />
     </LinearLayout>

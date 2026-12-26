@@ -21,6 +21,25 @@ object UiUtils {
         return if (isTablet(context)) tabletSpan else 1
     }
 
+    fun dpToPx(context: Context, dp: Int): Int {
+        return (dp * context.resources.displayMetrics.density).toInt()
+    }
+
+    /**
+     * Ensures custom Dialog / AlertDialog windows never collapse to tiny WRAP_CONTENT widths
+     * (fixes warped text, squished buttons, and narrow modal boxes across all phones & tablets).
+     */
+    fun applyResponsiveDialogWidth(dialog: android.app.Dialog, maxWidthDp: Int = 480, widthFraction: Float = 0.92f) {
+        val window = dialog.window ?: return
+        val dm = dialog.context.resources.displayMetrics
+        val targetWidth = if (isTablet(dialog.context)) {
+            minOf((dm.widthPixels * 0.80f).toInt(), dpToPx(dialog.context, maxWidthDp))
+        } else {
+            minOf((dm.widthPixels * widthFraction).toInt(), dpToPx(dialog.context, maxWidthDp))
+        }
+        window.setLayout(targetWidth, android.view.WindowManager.LayoutParams.WRAP_CONTENT)
+    }
+
     /**
      * Directly places a phone call from inside the app using ACTION_CALL when CALL_PHONE
      * permission is granted; gracefully requests permission or falls back to ACTION_DIAL.

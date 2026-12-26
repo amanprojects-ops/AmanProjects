@@ -1,9 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_margin="12dp"
+    android:paddingHorizontal="14dp"
+    android:paddingVertical="8dp">
+
+<com.google.android.material.card.MaterialCardView
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
     app:cardBackgroundColor="@color/surface_dark"
     app:cardCornerRadius="18dp"
     app:cardElevation="14dp"
@@ -23,8 +28,8 @@
             android:orientation="horizontal">
 
             <ImageView
-                android:layout_width="38dp"
-                android:layout_height="38dp"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
                 android:contentDescription="AP Logo"
                 android:src="@drawable/ap_logo" />
 
@@ -58,8 +63,8 @@
 
             <TextView
                 android:id="@+id/btnCallerClose"
-                android:layout_width="32dp"
-                android:layout_height="32dp"
+                android:layout_width="34dp"
+                android:layout_height="34dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:gravity="center"
                 android:text="✕"
@@ -75,7 +80,7 @@
             android:layout_marginTop="8dp"
             android:text="+91 9876543210"
             android:textColor="#E2E8F0"
-            android:textSize="13.5sp"
+            android:textSize="14sp"
             android:textStyle="bold" />
 
         <TextView
@@ -92,14 +97,17 @@
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnCallerOpenLead"
             android:layout_width="match_parent"
-            android:layout_height="38dp"
-            android:layout_marginTop="10dp"
+            android:layout_height="42dp"
+            android:layout_marginTop="12dp"
             android:insetTop="0dp"
             android:insetBottom="0dp"
+            android:maxLines="1"
             android:text="Open Lead Profile"
             android:textAllCaps="false"
-            android:textSize="12sp"
+            android:textSize="13sp"
+            android:textStyle="bold"
             app:backgroundTint="@color/brand_primary"
             app:cornerRadius="10dp" />
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>
+</FrameLayout>

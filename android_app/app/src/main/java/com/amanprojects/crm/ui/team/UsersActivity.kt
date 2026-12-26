@@ -130,7 +130,7 @@ class UsersActivity : AppCompatActivity() {
         }
         scroll.addView(container)
 
-        AlertDialog.Builder(this)
+        val dialog = AlertDialog.Builder(this)
             .setTitle(if (existing == null) "Create Team Member" else "Edit ${existing.name}")
             .setView(scroll)
             .setNegativeButton("Cancel", null)
@@ -157,7 +157,9 @@ class UsersActivity : AppCompatActivity() {
                 if (existing == null) ApiClient.post(this, AppConfig.API_USERS, body, cb)
                 else ApiClient.put(this, "${AppConfig.API_USERS}/${existing.id}", body, cb)
             }
-            .show()
+            .create()
+        dialog.show()
+        UiUtils.applyResponsiveDialogWidth(dialog, maxWidthDp = 520, widthFraction = 0.94f)
     }
 
     private inner class UsersAdapter : RecyclerView.Adapter<UsersAdapter.VH>() {

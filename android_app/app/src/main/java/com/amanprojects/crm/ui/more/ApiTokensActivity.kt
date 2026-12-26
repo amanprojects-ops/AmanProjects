@@ -82,10 +82,17 @@ class ApiTokensActivity : AppCompatActivity() {
     }
 
     private fun showCreateDialog() {
+        val pad = UiUtils.dpToPx(this, 20)
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad, pad / 2, pad, 0)
+        }
         val et = EditText(this).apply { hint = "Token Name (e.g. LeadHarvest Chrome)" }
-        AlertDialog.Builder(this)
+        container.addView(et)
+
+        val dialog = AlertDialog.Builder(this)
             .setTitle("Generate API Token")
-            .setView(et)
+            .setView(container)
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Generate") { _, _ ->
                 val name = et.text.toString().trim()
@@ -103,7 +110,9 @@ class ApiTokensActivity : AppCompatActivity() {
                     }
                 }
             }
-            .show()
+            .create()
+        dialog.show()
+        UiUtils.applyResponsiveDialogWidth(dialog, maxWidthDp = 460, widthFraction = 0.92f)
     }
 
     private inner class TokensAdapter : RecyclerView.Adapter<TokensAdapter.VH>() {
