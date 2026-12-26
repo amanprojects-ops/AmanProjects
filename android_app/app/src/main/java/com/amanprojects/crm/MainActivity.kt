@@ -18,6 +18,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import com.amanprojects.crm.core.ApiClient
+import com.amanprojects.crm.core.CallerIdCache
 import com.amanprojects.crm.core.SessionManager
 import com.amanprojects.crm.core.SweetDialog
 import com.amanprojects.crm.ui.auth.LoginActivity
@@ -107,6 +108,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         refreshUserProfile()
+        CallerIdCache.syncFromServer(this)
         if (savedInstanceState == null) {
             openTab(R.id.nav_dashboard)
         }

@@ -1,13 +1,20 @@
 package com.amanprojects.crm.ui.more
 
+import android.Manifest
+import android.app.role.RoleManager
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.TextView
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import com.amanprojects.crm.AppConfig
@@ -15,6 +22,7 @@ import com.amanprojects.crm.BuildConfig
 import com.amanprojects.crm.MainActivity
 import com.amanprojects.crm.R
 import com.amanprojects.crm.core.ApiClient
+import com.amanprojects.crm.core.CallerIdCache
 import com.amanprojects.crm.core.SessionManager
 import com.amanprojects.crm.core.SweetDialog
 import com.amanprojects.crm.databinding.FragmentMoreBinding
@@ -27,6 +35,21 @@ class MoreFragment : Fragment() {
     private var _binding: FragmentMoreBinding? = null
     private val binding get() = _binding!!
     private lateinit var session: SessionManager
+
+    private val permLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { results ->
+        val grantedCount = results.values.count { it }
+        SweetDialog.info(
+            requireContext(),
+            "Calling & Caller ID Permissions",
+            "$grantedCount / ${results.size} permission(s) enabled.\n\nDirect 1-tap calling & incoming Call/SMS identification are updated."
+        )
+    }
+
+    private val roleLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { /* user completed system role prompt */ }
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         _binding = FragmentMoreBinding.inflate(inflater, container, false)
@@ -57,6 +80,39 @@ class MoreFragment : Fragment() {
         }
         addMenuItem("Portfolio & Content Summary", "Projects, Blogs, Services, Plans, Testimonials & Media counts", R.drawable.ic_layers, R.drawable.bg_circle_amber_soft, R.color.status_warning) {
             showContentSummary()
+        }
+
+        // Smart Direct Calling & Client Caller ID setup (Problem #1 & #2)
+        val cached = CallerIdCache.getCachedCount(requireContext())
+        addMenuItem(
+            "Enable Direct Call & Caller ID",
+            "Allow 1-tap direct calling + auto-show client business name on incoming calls & SMS",
+            R.drawable.ic_phone,
+            R.drawable.bg_circle_emerald_soft,
+            R.color.status_success
+        ) {
+            requestCallingPermissions()
+        }
+        addMenuItem(
+            "Floating Caller Popup Banner",
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(requireContext()))
+                "Enabled — shows business name card over ringing screen"
+            else
+                "Tap to allow 'Display over other apps' popup on incoming calls",
+            R.drawable.ic_bell,
+            R.drawable.bg_circle_indigo_soft,
+            R.color.brand_primary
+        ) {
+            openOverlayPermission()
+        }
+        addMenuItem(
+            "Sync Offline Caller Directory",
+            "$cached client phone number(s) cached for instant offline lookup",
+            R.drawable.ic_leads,
+            R.drawable.bg_circle_amber_soft,
+            R.color.status_warning
+        ) {
+            syncCallerDirectory()
         }
 
         binding.btnLogout.setOnClickListener {
@@ -110,6 +166,58 @@ class MoreFragment : Fragment() {
                 }
             }
             SweetDialog.info(ctx, "CMS & Portfolio Summary", lines.trim())
+        }
+    }
+
+    private fun requestCallingPermissions() {
+        val perms = mutableListOf(
+            Manifest.permission.CALL_PHONE,
+            Manifest.permission.READ_PHONE_STATE,
+            Manifest.permission.READ_CALL_LOG,
+            Manifest.permission.RECEIVE_SMS
+        )
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            perms.add(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        val missing = perms.filter {
+            ContextCompat.checkSelfPermission(requireContext(), it) != PackageManager.PERMISSION_GRANTED
+        }
+        if (missing.isNotEmpty()) {
+            permLauncher.launch(missing.toTypedArray())
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val rm = requireContext().getSystemService(RoleManager::class.java)
+            if (rm != null && rm.isRoleAvailable(RoleManager.ROLE_CALL_SCREENING) && !rm.isRoleHeld(RoleManager.ROLE_CALL_SCREENING)) {
+                roleLauncher.launch(rm.createRequestRoleIntent(RoleManager.ROLE_CALL_SCREENING))
+            } else {
+                SweetDialog.success(requireContext(), "All Set!", "Direct 1-tap calling & Caller ID permissions are already active.")
+            }
+        } else {
+            SweetDialog.success(requireContext(), "All Set!", "Direct 1-tap calling & Caller ID permissions are already active.")
+        }
+    }
+
+    private fun openOverlayPermission() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(requireContext())) {
+            val intent = Intent(
+                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                Uri.parse("package:${requireContext().packageName}")
+            )
+            startActivity(intent)
+        } else {
+            SweetDialog.success(requireContext(), "Already Enabled", "Floating Caller ID popup banner is active.")
+        }
+    }
+
+    private fun syncCallerDirectory() {
+        val ctx = context ?: return
+        val loading = SweetDialog.loading(ctx, "Syncing client directory...")
+        CallerIdCache.syncFromServer(ctx) { ok, count, msg ->
+            loading.dismiss()
+            if (ok) {
+                SweetDialog.success(ctx, "Directory Synced!", msg)
+            } else {
+                SweetDialog.error(ctx, "Sync Failed", msg)
+            }
         }
     }
 

@@ -21,16 +21,42 @@ object UiUtils {
         return if (isTablet(context)) tabletSpan else 1
     }
 
+    /**
+     * Directly places a phone call from inside the app using ACTION_CALL when CALL_PHONE
+     * permission is granted; gracefully requests permission or falls back to ACTION_DIAL.
+     */
     fun dial(context: Context, phone: String?) {
         val clean = phone?.trim().orEmpty()
         if (clean.isEmpty()) {
             Toast.makeText(context, "Phone number not available", Toast.LENGTH_SHORT).show()
             return
         }
+        val telUri = Uri.parse("tel:${clean.replace(" ", "")}")
+        val hasCallPerm = ContextCompat.checkSelfPermission(
+            context,
+            android.Manifest.permission.CALL_PHONE
+        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+
+        if (hasCallPerm) {
+            try {
+                context.startActivity(Intent(Intent.ACTION_CALL, telUri))
+                return
+            } catch (_: Exception) {
+                // fallback to dialer below
+            }
+        } else if (context is android.app.Activity) {
+            androidx.core.app.ActivityCompat.requestPermissions(
+                context,
+                arrayOf(android.Manifest.permission.CALL_PHONE),
+                9001
+            )
+            Toast.makeText(context, "Allow 'Phone' permission for direct 1-tap calling", Toast.LENGTH_SHORT).show()
+        }
+
         try {
-            context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${clean.replace(" ", "")}")))
+            context.startActivity(Intent(Intent.ACTION_DIAL, telUri))
         } catch (_: Exception) {
-            Toast.makeText(context, "No dialer app found", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, "Calling app not found", Toast.LENGTH_SHORT).show()
         }
     }
 

@@ -22,6 +22,8 @@ object AppConfig {
     const val API_SERVICES = "/services"
     const val API_LEADS = "/leads"
     const val API_LEADS_SYNC = "/leads/sync"
+    const val API_LEADS_CALLER_DIR = "/leads/caller-directory"
+    const val API_LEADS_LOOKUP_PHONE = "/leads/lookup-phone"
     const val API_LEADS_BULK_ASSIGN = "/leads/bulk-assign"
     const val API_LEADS_BULK_DELETE = "/leads/bulk-delete"
     const val API_CALL_SCHEDULES = "/call-schedules"
