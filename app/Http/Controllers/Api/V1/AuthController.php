@@ -22,21 +22,30 @@ class AuthController extends Controller
             'device_name' => 'nullable|string|max:100',
         ]);
 
-        $user = User::where('email', $validated['email'])->first();
+        $email = strtolower(trim($validated['email']));
+        $user = User::whereRaw('LOWER(email) = ?', [$email])->first();
 
         if (!$user || !Hash::check($validated['password'], $user->password)) {
             return response()->json([
                 'status'     => 'error',
                 'error_code' => 'INVALID_CREDENTIALS',
-                'message'    => 'The provided credentials do not match our records.',
+                'message'    => 'The provided email or password is incorrect.',
             ], 401);
+        }
+
+        if (array_key_exists('is_active', $user->getAttributes()) && !$user->is_active) {
+            return response()->json([
+                'status'     => 'error',
+                'error_code' => 'ACCOUNT_DISABLED',
+                'message'    => 'Your account is deactivated. Please contact an administrator.',
+            ], 403);
         }
 
         if (!$user->canAccessAdminPanel()) {
             return response()->json([
                 'status'     => 'error',
-                'error_code' => 'ACCOUNT_DISABLED',
-                'message'    => 'Your account is inactive or does not have admin panel access.',
+                'error_code' => 'NO_ROLE_ASSIGNED',
+                'message'    => 'No active role or permissions are assigned to this account yet.',
             ], 403);
         }
 

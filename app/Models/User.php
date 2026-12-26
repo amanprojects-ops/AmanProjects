@@ -108,8 +108,7 @@ class User extends Authenticatable
         if ($this->hasAnyRole(['super-admin', 'admin', 'sales-manager', 'staff'])) {
             return true;
         }
-        return $this->roles()->whereHas('permissions', function ($q) {
-            $q->whereIn('name', ['dashboard.view', 'leads.view', 'calls.view']);
-        })->exists();
+        // Any active user assigned a role that has at least one permission can sign in
+        return $this->roles()->whereHas('permissions')->exists();
     }
 }
