@@ -1,4 +1,4 @@
-package com.amanprojects.crm.ui.leads
+adpackage com.amanprojects.crm.ui.leads
 
 import android.content.Intent
 import android.os.Bundle
@@ -99,11 +99,11 @@ class LeadsFragment : Fragment() {
             } else false
         }
 
-        binding.swipeRefresh.setOnRefreshListener { loadLeads(reset = true) }
+        binding.swipeRefresh.setOnRefreshListener { loadLeads(reset = true, fromSwipe = true) }
         binding.btnLoadMore.setOnClickListener {
             if (currentPage < lastPage) {
                 currentPage++
-                loadLeads(reset = false)
+                loadLeads(reset = false, fromSwipe = false)
             }
         }
 
@@ -115,19 +115,15 @@ class LeadsFragment : Fragment() {
         loadLeads(reset = true)
     }
 
-    private var isFirstLoad = true
-
-    private fun loadLeads(reset: Boolean) {
+    private fun loadLeads(reset: Boolean, fromSwipe: Boolean = false) {
         val ctx = context ?: return
         if (reset) {
             currentPage = 1
             selectedIds.clear()
             updateBulkBar()
         }
-        if (isFirstLoad) {
-            LoadingHelper.show(binding.pageLoader.root, "Loading leads...")
-        } else {
-            binding.swipeRefresh.isRefreshing = true
+        if (!fromSwipe) {
+            LoadingHelper.show(binding.pageLoader.root, if (reset) "Loading leads..." else "Loading more leads...")
         }
 
         val search = URLEncoder.encode(binding.etSearch.text?.toString()?.trim().orEmpty(), "UTF-8")
@@ -135,7 +131,6 @@ class LeadsFragment : Fragment() {
 
         ApiClient.get(ctx, endpoint) { res ->
             val b = _binding ?: return@get
-            isFirstLoad = false
             LoadingHelper.hide(b.pageLoader.root)
             b.swipeRefresh.isRefreshing = false
             if (!res.ok) {
@@ -257,6 +252,7 @@ class LeadsFragment : Fragment() {
             val tvAssigned: TextView = v.findViewById(R.id.tvAssigned)
             val btnCall: MaterialButton = v.findViewById(R.id.btnCall)
             val btnWA: MaterialButton = v.findViewById(R.id.btnWhatsApp)
+            val btnMark: MaterialButton = v.findViewById(R.id.btnMarkStatus)
             val btnSchedule: MaterialButton = v.findViewById(R.id.btnSchedule)
             val btnProfile: MaterialButton = v.findViewById(R.id.btnProfile)
         }
@@ -356,6 +352,7 @@ class LeadsFragment : Fragment() {
 
             h.btnCall.setOnClickListener { UiUtils.dial(ctx, lead.phone) }
             h.btnWA.setOnClickListener { UiUtils.openWhatsApp(ctx, lead.whatsappUrl, lead.phone) }
+            h.btnMark.setOnClickListener { showQuickMarkDialog(ctx, lead) }
             h.btnSchedule.setOnClickListener {
                 CallScheduleDialogHelper.showCreate(ctx, lead.id, lead.businessName) {
                     loadLeads(reset = true)
@@ -365,6 +362,45 @@ class LeadsFragment : Fragment() {
                 startActivity(Intent(ctx, LeadDetailActivity::class.java).putExtra("lead_id", lead.id))
             }
         }
+    }
+
+    private fun showQuickMarkDialog(ctx: android.content.Context, lead: LeadSummary) {
+        val options = listOf(
+            "contacted" to "📞 Baat Hui (Contacted)",
+            "verified" to "👍 Interested / Verified",
+            "proposal_sent" to "📄 Proposal Sent",
+            "won" to "🎉 Kaam Hua (Won)",
+            "lost" to "✕ Baat Nahi Bani (Not Interested)",
+            "disqualified" to "⛔ Do Not Contact (DNC & Block)",
+            "new" to "↺ Reopen as New"
+        )
+        val labels = options.map { it.second }.toTypedArray()
+        val dialog = AlertDialog.Builder(ctx)
+            .setTitle("Mark Lead: ${lead.businessName}")
+            .setItems(labels) { _, which ->
+                val status = options[which].first
+                val body = JSONObject().put("status", status)
+                val loading = SweetDialog.loading(ctx, "Updating label...")
+                ApiClient.patch(ctx, "${AppConfig.API_LEADS}/${lead.id}/status", body) { res ->
+                    loading.dismiss()
+                    if (res.ok) {
+                        val note = when (status) {
+                            "disqualified" -> "\n\nMoved to DNC & permanently blocked from future syncs."
+                            "won", "lost" -> "\n\nMoved out of Active Leads queue."
+                            else -> ""
+                        }
+                        SweetDialog.success(ctx, "Marked!", res.message + note) {
+                            loadLeads(reset = true)
+                        }
+                    } else {
+                        SweetDialog.error(ctx, "Error", res.message)
+                    }
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .create()
+        dialog.show()
+        UiUtils.applyResponsiveDialogWidth(dialog, maxWidthDp = 440, widthFraction = 0.92f)
     }
 
     override fun onDestroyView() {

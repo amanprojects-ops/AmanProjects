@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+er <?xml version="1.0" encoding="utf-8"?>
 <com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
@@ -198,10 +198,11 @@
                 android:layout_weight="1"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
-                android:paddingHorizontal="4dp"
+                android:maxLines="1"
+                android:paddingHorizontal="2dp"
                 android:text="Call"
                 android:textAllCaps="false"
-                android:textSize="11sp" />
+                android:textSize="10.5sp" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnWhatsApp"
@@ -212,12 +213,30 @@
                 android:layout_weight="1"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
-                android:paddingHorizontal="4dp"
+                android:maxLines="1"
+                android:paddingHorizontal="2dp"
                 android:text="WA"
                 android:textAllCaps="false"
                 android:textColor="@color/whatsapp_green"
-                android:textSize="11sp"
+                android:textSize="10.5sp"
                 app:backgroundTint="@color/whatsapp_soft" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnMarkStatus"
+                style="@style/Widget.Material3.Button.TonalButton"
+                android:layout_width="0dp"
+                android:layout_height="36dp"
+                android:layout_marginEnd="4dp"
+                android:layout_weight="1"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:maxLines="1"
+                android:paddingHorizontal="2dp"
+                android:text="Mark"
+                android:textAllCaps="false"
+                android:textColor="@color/status_warning"
+                android:textSize="10.5sp"
+                app:backgroundTint="@color/status_warning_soft" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnSchedule"
@@ -228,10 +247,11 @@
                 android:layout_weight="1"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
-                android:paddingHorizontal="4dp"
+                android:maxLines="1"
+                android:paddingHorizontal="2dp"
                 android:text="Remind"
                 android:textAllCaps="false"
-                android:textSize="11sp" />
+                android:textSize="10.5sp" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnProfile"
@@ -240,10 +260,11 @@
                 android:layout_weight="1"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
-                android:paddingHorizontal="4dp"
+                android:maxLines="1"
+                android:paddingHorizontal="2dp"
                 android:text="Profile"
                 android:textAllCaps="false"
-                android:textSize="11sp"
+                android:textSize="10.5sp"
                 app:backgroundTint="@color/brand_primary" />
         </LinearLayout>
     </LinearLayout>
