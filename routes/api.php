@@ -58,7 +58,9 @@ Route::prefix('v1')->group(function () {
             Route::post('/validate-contact', [LeadController::class, 'validateContact'])
                 ->middleware('throttle:60,1');
 
-            // Static bulk routes BEFORE /{id}
+            // Static bulk & lookup routes BEFORE /{id}
+            Route::get('/caller-directory', [LeadController::class, 'callerDirectory']);
+            Route::get('/lookup-phone', [LeadController::class, 'lookupPhone']);
             Route::post('/bulk-assign', [LeadController::class, 'bulkAssign']);
             Route::post('/bulk-delete', [LeadController::class, 'bulkDestroy']);
             Route::delete('/bulk-delete', [LeadController::class, 'bulkDestroy']);

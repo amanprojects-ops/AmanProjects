@@ -562,6 +562,112 @@ class LeadController extends Controller
     }
 
     /**
+     * Lightweight phone-to-business directory for offline instant Android Caller ID caching.
+     */
+    public function callerDirectory(Request $request): JsonResponse
+    {
+        $leads = Lead::active()
+            ->with(['assignedUser:id,name', 'contacts:id,lead_id,type,value,normalized_value'])
+            ->where(function ($q) {
+                $q->where(fn ($p) => $p->whereNotNull('primary_phone')->where('primary_phone', '!=', ''))
+                  ->orWhereHas('contacts', fn ($c) => $c->whereIn('type', ['phone', 'mobile', 'whatsapp']));
+            })
+            ->latest('id')
+            ->limit(2000)
+            ->get(['id', 'business_name', 'category', 'status', 'primary_phone', 'assigned_user_id']);
+
+        $entries = [];
+        foreach ($leads as $lead) {
+            $phones = [];
+            if (!empty($lead->primary_phone)) {
+                $phones[] = $lead->primary_phone;
+            }
+            foreach ($lead->contacts as $c) {
+                if (in_array($c->type, ['phone', 'mobile', 'whatsapp'], true) && !empty($c->value)) {
+                    $phones[] = $c->value;
+                }
+            }
+            foreach (array_unique($phones) as $rawPhone) {
+                $key = $this->phoneLookupKey($rawPhone);
+                if (strlen($key) < 7 || isset($entries[$key])) {
+                    continue;
+                }
+                $entries[$key] = [
+                    'lead_id'       => $lead->id,
+                    'business_name' => $lead->business_name,
+                    'category'      => $lead->category ?? '',
+                    'status'        => $lead->status ?? 'new',
+                    'phone'         => $rawPhone,
+                    'assigned_name' => $lead->assignedUser?->name ?? '',
+                ];
+            }
+        }
+
+        return response()->json([
+            'status' => 'success',
+            'data'   => [
+                'count'   => count($entries),
+                'entries' => array_values($entries),
+            ],
+        ]);
+    }
+
+    /**
+     * Real-time phone lookup for incoming calls or SMS (matches primary_phone & lead_contacts).
+     */
+    public function lookupPhone(Request $request): JsonResponse
+    {
+        $raw = (string) $request->query('phone', '');
+        $key = $this->phoneLookupKey($raw);
+        if (strlen($key) < 7) {
+            return response()->json([
+                'status' => 'success',
+                'data'   => null,
+            ]);
+        }
+
+        $lead = Lead::active()
+            ->with(['assignedUser:id,name'])
+            ->where(function ($q) use ($key) {
+                $q->whereRaw("REPLACE(REPLACE(REPLACE(REPLACE(primary_phone, ' ', ''), '-', ''), '+91', ''), '(', '') LIKE ?", ["%{$key}"])
+                  ->orWhereHas('contacts', function ($c) use ($key) {
+                      $c->whereIn('type', ['phone', 'mobile', 'whatsapp'])
+                        ->where('normalized_value', 'like', "%{$key}");
+                  });
+            })
+            ->latest('id')
+            ->first();
+
+        if (!$lead) {
+            return response()->json([
+                'status' => 'success',
+                'data'   => null,
+            ]);
+        }
+
+        return response()->json([
+            'status' => 'success',
+            'data'   => [
+                'lead_id'       => $lead->id,
+                'business_name' => $lead->business_name,
+                'category'      => $lead->category ?? '',
+                'status'        => $lead->status ?? 'new',
+                'phone'         => $lead->primary_phone ?? $raw,
+                'assigned_name' => $lead->assignedUser?->name ?? '',
+            ],
+        ]);
+    }
+
+    private function phoneLookupKey(?string $raw): string
+    {
+        $digits = preg_replace('/\D/', '', (string) $raw);
+        if (strlen($digits) >= 10) {
+            return substr($digits, -10);
+        }
+        return $digits;
+    }
+
+    /**
      * Bulk assign leads to a staff member (leads.assign)
      */
     public function bulkAssign(Request $request): JsonResponse
