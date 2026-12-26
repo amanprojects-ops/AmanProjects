@@ -137,13 +137,15 @@ class LeadController extends Controller
                     $domain = strtolower(preg_replace('/^www\./i', '', $parsed ?: $website));
                 }
 
-                // Check opt-out blacklist (Rule 15)
-                if (LeadOptOut::isBlacklisted($email, $domain, $phone)) {
+                // Check permanent opt-out / deleted-lead blocklist (Rule 15 + anti-zombie re-sync)
+                if (LeadOptOut::isBlacklisted($email, $domain, $phone, $placeId, $businessName, $item['address'] ?? null)) {
                     $skipped++;
                     $results[] = [
-                        'business_name' => $businessName,
-                        'action'        => 'skipped_opted_out',
-                        'message'       => 'Prospect is registered in privacy opt-out registry.',
+                        'business_name'   => $businessName,
+                        'google_place_id' => $placeId,
+                        'address'         => $item['address'] ?? null,
+                        'action'          => 'skipped_blocked',
+                        'message'         => 'Lead was previously deleted, opted-out, or blocked.',
                     ];
                     continue;
                 }
@@ -154,20 +156,58 @@ class LeadController extends Controller
                     $existingLead = Lead::withTrashed()->where('google_place_id', $placeId)->first();
                 }
                 if ($existingLead && $existingLead->trashed()) {
+                    LeadOptOut::blockLead($existingLead, 'Archived lead skipped on re-sync', $request->ip());
                     $skipped++;
                     $results[] = [
-                        'lead_id'       => $existingLead->id,
-                        'business_name' => $businessName,
-                        'action'        => 'skipped_archived',
-                        'message'       => 'Lead was previously archived in admin panel.',
+                        'lead_id'         => $existingLead->id,
+                        'business_name'   => $businessName,
+                        'google_place_id' => $placeId,
+                        'address'         => $item['address'] ?? null,
+                        'action'          => 'skipped_archived',
+                        'message'         => 'Lead was previously archived in admin panel.',
                     ];
                     continue;
                 }
                 if (!$existingLead && !empty($domain) && !empty($phone)) {
                     $cleanPhone = preg_replace('/[^\d+]/', '', $phone);
-                    $existingLead = Lead::where('normalized_domain', $domain)
+                    $existingLead = Lead::withTrashed()->where('normalized_domain', $domain)
                         ->where('primary_phone', 'like', "%{$cleanPhone}%")
                         ->first();
+                }
+                // Fallback match for no-phone/no-email leads (e.g. Govt schools/colleges)
+                if (!$existingLead && $businessName !== '') {
+                    $existingQuery = Lead::withTrashed()->whereRaw('LOWER(business_name) = ?', [strtolower($businessName)]);
+                    if (!empty($item['address'])) {
+                        $addrPrefix = mb_substr(trim((string) $item['address']), 0, 30);
+                        $existingQuery->where('address', 'like', "{$addrPrefix}%");
+                    }
+                    $existingLead = $existingQuery->first();
+                    if ($existingLead && $existingLead->trashed()) {
+                        $skipped++;
+                        $results[] = [
+                            'lead_id'         => $existingLead->id,
+                            'business_name'   => $businessName,
+                            'google_place_id' => $placeId,
+                            'address'         => $item['address'] ?? null,
+                            'action'          => 'skipped_archived',
+                            'message'         => 'Lead was previously archived in admin panel.',
+                        ];
+                        continue;
+                    }
+                }
+
+                // Never revive or overwrite leads already marked Work Done / Not Interested / Do Not Contact
+                if ($existingLead && in_array($existingLead->status, ['won', 'lost', 'disqualified'], true)) {
+                    $skipped++;
+                    $results[] = [
+                        'lead_id'         => $existingLead->id,
+                        'business_name'   => $existingLead->business_name,
+                        'google_place_id' => $placeId,
+                        'address'         => $item['address'] ?? null,
+                        'action'          => 'skipped_closed',
+                        'message'         => "Lead marked {$existingLead->status} — preserved without overwriting.",
+                    ];
+                    continue;
                 }
 
                 if ($existingLead) {
@@ -387,21 +427,37 @@ class LeadController extends Controller
         }
 
         $quickGroup = $request->get('quick_group', 'all');
-        if ($quickGroup === 'hot_opportunity') {
-            $query->where(fn ($w) => $w->whereNull('website')->orWhere('website', ''))
-                  ->whereNotNull('primary_phone')->where('primary_phone', '!=', '');
-        } elseif ($quickGroup === 'in_mobile') {
-            $this->applyIndianMobileScope($query, true);
-        } elseif ($quickGroup === 'no_mobile') {
-            $this->applyIndianMobileScope($query, false);
-        } elseif ($quickGroup === 'no_email') {
-            $query->where(fn ($q) => $q->whereNull('primary_email')->orWhere('primary_email', ''));
-        } elseif ($quickGroup === 'no_website') {
-            $query->where(fn ($q) => $q->whereNull('website')->orWhere('website', ''));
-        } elseif ($quickGroup === 'audited') {
-            $query->has('latestAnalysis');
-        } elseif ($quickGroup === 'not_audited') {
-            $query->doesntHave('latestAnalysis');
+        $closedStatuses = ['won', 'lost', 'disqualified'];
+
+        if ($quickGroup === 'closed_dnc') {
+            $query->whereIn('status', $closedStatuses);
+        } elseif ($quickGroup === 'do_not_contact') {
+            $query->where('status', 'disqualified');
+        } elseif ($quickGroup === 'won') {
+            $query->where('status', 'won');
+        } elseif ($quickGroup === 'lost') {
+            $query->where('status', 'lost');
+        } else {
+            // Default active working queue hides Work Done / Not Interested / DNC unless explicitly filtered by status
+            if (!$request->filled('status')) {
+                $query->whereNotIn('status', $closedStatuses);
+            }
+            if ($quickGroup === 'hot_opportunity') {
+                $query->where(fn ($w) => $w->whereNull('website')->orWhere('website', ''))
+                      ->whereNotNull('primary_phone')->where('primary_phone', '!=', '');
+            } elseif ($quickGroup === 'in_mobile') {
+                $this->applyIndianMobileScope($query, true);
+            } elseif ($quickGroup === 'no_mobile') {
+                $this->applyIndianMobileScope($query, false);
+            } elseif ($quickGroup === 'no_email') {
+                $query->where(fn ($q) => $q->whereNull('primary_email')->orWhere('primary_email', ''));
+            } elseif ($quickGroup === 'no_website') {
+                $query->where(fn ($q) => $q->whereNull('website')->orWhere('website', ''));
+            } elseif ($quickGroup === 'audited') {
+                $query->has('latestAnalysis');
+            } elseif ($quickGroup === 'not_audited') {
+                $query->doesntHave('latestAnalysis');
+            }
         }
 
         if ($request->filled('status')) {
@@ -553,6 +609,9 @@ class LeadController extends Controller
         ]);
 
         $lead->update(['status' => $validated['status']]);
+        if ($validated['status'] === 'disqualified') {
+            LeadOptOut::blockLead($lead, 'Marked Do Not Contact (disqualified)', $request->ip());
+        }
 
         return response()->json([
             'status'  => 'success',
@@ -710,6 +769,11 @@ class LeadController extends Controller
             'permanent'  => 'nullable|boolean',
         ]);
 
+        $leadsToDelete = Lead::withTrashed()->whereIn('id', $validated['lead_ids'])->get();
+        foreach ($leadsToDelete as $l) {
+            LeadOptOut::blockLead($l, 'Bulk deleted via mobile app (blocked from re-sync)', $request->ip());
+        }
+
         if (!empty($validated['permanent'])) {
             $count = Lead::withTrashed()->whereIn('id', $validated['lead_ids'])->forceDelete();
         } else {
@@ -718,7 +782,7 @@ class LeadController extends Controller
 
         return response()->json([
             'status'  => 'success',
-            'message' => "{$count} lead(s) deleted.",
+            'message' => "{$count} lead(s) deleted & permanently blocked from re-sync.",
         ]);
     }
 
@@ -733,6 +797,7 @@ class LeadController extends Controller
         }
 
         $lead = Lead::withTrashed()->findOrFail($id);
+        LeadOptOut::blockLead($lead, 'Deleted via mobile app (blocked from re-sync)', $request->ip());
         if ($request->boolean('permanent')) {
             $lead->forceDelete();
         } else {
@@ -741,7 +806,7 @@ class LeadController extends Controller
 
         return response()->json([
             'status'  => 'success',
-            'message' => 'Lead deleted successfully.',
+            'message' => 'Lead deleted & permanently blocked from future syncs.',
         ]);
     }
 

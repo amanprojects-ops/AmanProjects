@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Lead;
+use App\Models\LeadOptOut;
 use App\Models\Plan;
 use App\Models\Proposal;
 use App\Models\Service;
@@ -110,26 +111,40 @@ class LeadAdminController extends Controller
 
         // Quick smart group pills
         $quickGroup = $request->get('quick_group', 'all');
-        if ($quickGroup === 'hot_opportunity') {
-            $query->where(function ($w) {
-                $w->whereNull('website')->orWhere('website', '');
-            })->whereNotNull('primary_phone')->where('primary_phone', '!=', '');
-        } elseif ($quickGroup === 'in_mobile') {
-            $this->applyIndianMobileScope($query, true);
-        } elseif ($quickGroup === 'no_mobile') {
-            $this->applyIndianMobileScope($query, false);
-        } elseif ($quickGroup === 'no_email') {
-            $query->where(function ($q) {
-                $q->whereNull('primary_email')->orWhere('primary_email', '');
-            });
-        } elseif ($quickGroup === 'no_website') {
-            $query->where(function ($q) {
-                $q->whereNull('website')->orWhere('website', '');
-            });
-        } elseif ($quickGroup === 'audited') {
-            $query->has('latestAnalysis');
-        } elseif ($quickGroup === 'not_audited') {
-            $query->doesntHave('latestAnalysis');
+        $closedStatuses = ['won', 'lost', 'disqualified'];
+        if ($quickGroup === 'closed_dnc') {
+            $query->whereIn('status', $closedStatuses);
+        } elseif ($quickGroup === 'do_not_contact') {
+            $query->where('status', 'disqualified');
+        } elseif ($quickGroup === 'won') {
+            $query->where('status', 'won');
+        } elseif ($quickGroup === 'lost') {
+            $query->where('status', 'lost');
+        } else {
+            if (!$request->filled('status')) {
+                $query->whereNotIn('status', $closedStatuses);
+            }
+            if ($quickGroup === 'hot_opportunity') {
+                $query->where(function ($w) {
+                    $w->whereNull('website')->orWhere('website', '');
+                })->whereNotNull('primary_phone')->where('primary_phone', '!=', '');
+            } elseif ($quickGroup === 'in_mobile') {
+                $this->applyIndianMobileScope($query, true);
+            } elseif ($quickGroup === 'no_mobile') {
+                $this->applyIndianMobileScope($query, false);
+            } elseif ($quickGroup === 'no_email') {
+                $query->where(function ($q) {
+                    $q->whereNull('primary_email')->orWhere('primary_email', '');
+                });
+            } elseif ($quickGroup === 'no_website') {
+                $query->where(function ($q) {
+                    $q->whereNull('website')->orWhere('website', '');
+                });
+            } elseif ($quickGroup === 'audited') {
+                $query->has('latestAnalysis');
+            } elseif ($quickGroup === 'not_audited') {
+                $query->doesntHave('latestAnalysis');
+            }
         }
 
         // Combinable smart filters
@@ -696,6 +711,7 @@ class LeadAdminController extends Controller
         }
 
         $lead = Lead::withTrashed()->findOrFail($id);
+        LeadOptOut::blockLead($lead, 'Deleted from admin panel (blocked from re-sync)', $request->ip());
         $isPermanent = $request->input('delete_mode') === 'permanent' || $request->boolean('permanent');
 
         if ($isPermanent) {
@@ -703,13 +719,13 @@ class LeadAdminController extends Controller
             $lead->forceDelete();
 
             return redirect()->route('admin.leads.index')
-                ->with('success', "Lead \"{$name}\" (#{$id}) permanently deleted.");
+                ->with('success', "Lead \"{$name}\" (#{$id}) permanently deleted & blocked from re-sync.");
         }
 
         $lead->delete();
 
         return redirect()->route('admin.leads.index')
-            ->with('success', "Lead #{$id} archived successfully.");
+            ->with('success', "Lead #{$id} archived & blocked from future re-sync.");
     }
 
     /**
@@ -731,10 +747,11 @@ class LeadAdminController extends Controller
         $ids = $validated['lead_ids'];
         $mode = $validated['delete_mode'] ?? 'archive';
 
-        $affected = DB::transaction(function () use ($ids, $mode) {
+        $affected = DB::transaction(function () use ($ids, $mode, $request) {
             $leads = Lead::withTrashed()->whereIn('id', $ids)->get();
             $count = 0;
             foreach ($leads as $lead) {
+                LeadOptOut::blockLead($lead, 'Bulk deleted from admin panel (blocked from re-sync)', $request->ip());
                 if ($mode === 'permanent') {
                     $lead->forceDelete();
                 } else {
@@ -750,7 +767,7 @@ class LeadAdminController extends Controller
         $verb = $mode === 'permanent' ? 'permanently deleted' : 'archived';
 
         return redirect()->route('admin.leads.index')
-            ->with('success', "{$affected} lead(s) {$verb} successfully.");
+            ->with('success', "{$affected} lead(s) {$verb} & blocked from future re-sync.");
     }
 
     /**
