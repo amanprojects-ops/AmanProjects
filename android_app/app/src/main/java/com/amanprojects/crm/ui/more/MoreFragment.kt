@@ -5,7 +5,8 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.LinearLayout
+import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.TextView
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
@@ -19,7 +20,6 @@ import com.amanprojects.crm.core.SweetDialog
 import com.amanprojects.crm.databinding.FragmentMoreBinding
 import com.amanprojects.crm.ui.team.RolesActivity
 import com.amanprojects.crm.ui.team.UsersActivity
-import com.google.android.material.card.MaterialCardView
 import org.json.JSONArray
 
 class MoreFragment : Fragment() {
@@ -41,21 +41,21 @@ class MoreFragment : Fragment() {
         binding.tvAppVersion.text = "AmanProjects CRM · v${BuildConfig.VERSION_NAME}"
 
         if (session.hasPermission("users.manage")) {
-            addMenuItem("Team Members & Staff", "Create users, assign roles & control active status") {
+            addMenuItem("Team Members & Staff", "Create users, assign roles & control active status", R.drawable.ic_users, R.drawable.bg_circle_indigo_soft, R.color.brand_primary) {
                 startActivity(Intent(requireContext(), UsersActivity::class.java))
             }
         }
         if (session.hasPermission("roles.manage")) {
-            addMenuItem("Roles & Permissions Matrix", "Manage granular access controls for Admin & Staff") {
+            addMenuItem("Roles & Permissions Matrix", "Manage granular access controls for Admin & Staff", R.drawable.ic_shield, R.drawable.bg_circle_rose_soft, R.color.status_danger) {
                 startActivity(Intent(requireContext(), RolesActivity::class.java))
             }
         }
         if (session.hasPermission("api_tokens.manage")) {
-            addMenuItem("API Tokens (Sanctum)", "Generate & revoke LeadHarvest Chrome Extension tokens") {
+            addMenuItem("Access Tokens", "Manage LeadHarvest & external integration keys", R.drawable.ic_key, R.drawable.bg_circle_emerald_soft, R.color.status_success) {
                 startActivity(Intent(requireContext(), ApiTokensActivity::class.java))
             }
         }
-        addMenuItem("Portfolio & Content Summary", "Projects, Blogs, Services, Plans, Testimonials & Media counts") {
+        addMenuItem("Portfolio & Content Summary", "Projects, Blogs, Services, Plans, Testimonials & Media counts", R.drawable.ic_layers, R.drawable.bg_circle_amber_soft, R.color.status_warning) {
             showContentSummary()
         }
 
@@ -72,36 +72,25 @@ class MoreFragment : Fragment() {
         }
     }
 
-    private fun addMenuItem(title: String, subtitle: String, onClick: () -> Unit) {
+    private fun addMenuItem(
+        title: String,
+        subtitle: String,
+        iconRes: Int,
+        bgRes: Int,
+        tintRes: Int,
+        onClick: () -> Unit
+    ) {
         val ctx = requireContext()
-        val card = MaterialCardView(ctx).apply {
-            radius = 14f * resources.displayMetrics.density
-            cardElevation = 1.5f * resources.displayMetrics.density
-            setCardBackgroundColor(ContextCompat.getColor(ctx, R.color.surface_card))
-            setOnClickListener { onClick() }
+        val card = LayoutInflater.from(ctx).inflate(R.layout.item_more_menu, binding.menuContainer, false)
+        card.findViewById<FrameLayout>(R.id.menuIconBg).setBackgroundResource(bgRes)
+        card.findViewById<ImageView>(R.id.ivMenuIcon).apply {
+            setImageResource(iconRes)
+            setColorFilter(ContextCompat.getColor(ctx, tintRes))
         }
-        val pad = (14 * resources.displayMetrics.density).toInt()
-        val inner = LinearLayout(ctx).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(pad, pad, pad, pad)
-        }
-        inner.addView(TextView(ctx).apply {
-            text = title
-            textSize = 15f
-            setTypeface(null, android.graphics.Typeface.BOLD)
-            setTextColor(ContextCompat.getColor(ctx, R.color.text_primary))
-        })
-        inner.addView(TextView(ctx).apply {
-            text = subtitle
-            textSize = 12f
-            setTextColor(ContextCompat.getColor(ctx, R.color.text_secondary))
-        })
-        card.addView(inner)
-
-        val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-            bottomMargin = (9 * resources.displayMetrics.density).toInt()
-        }
-        binding.menuContainer.addView(card, lp)
+        card.findViewById<TextView>(R.id.tvMenuTitle).text = title
+        card.findViewById<TextView>(R.id.tvMenuSub).text = subtitle
+        card.setOnClickListener { onClick() }
+        binding.menuContainer.addView(card)
     }
 
     private fun showContentSummary() {

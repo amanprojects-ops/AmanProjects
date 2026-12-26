@@ -179,7 +179,7 @@ class DashboardFragment : Fragment() {
             })
         }
         if (session.hasPermission("users.manage")) {
-            features.add(FeatureSpec("Team Members", "Admin & Staff CRUD", R.drawable.ic_leads, R.drawable.bg_circle_indigo_soft, R.color.brand_primary_dark) {
+            features.add(FeatureSpec("Team Members", "Admin & Staff CRUD", R.drawable.ic_users, R.drawable.bg_circle_indigo_soft, R.color.brand_primary_dark) {
                 startActivity(Intent(ctx, UsersActivity::class.java))
             })
         }
@@ -215,6 +215,7 @@ class DashboardFragment : Fragment() {
                 GridLayout.spec(idx % cols, 1f)
             ).apply {
                 width = 0
+                setGravity(android.view.Gravity.FILL_HORIZONTAL)
                 setMargins(margin, margin, margin, margin)
             }
             binding.featuresGrid.addView(card, lp)
@@ -271,6 +272,7 @@ class DashboardFragment : Fragment() {
                 GridLayout.spec(i % cols, 1f)
             ).apply {
                 width = 0
+                setGravity(android.view.Gravity.FILL_HORIZONTAL)
                 setMargins(margin, margin, margin, margin)
             }
             binding.servicesGrid.addView(card, lp)
@@ -280,13 +282,13 @@ class DashboardFragment : Fragment() {
     private fun renderContentCounts(c: JSONObject) {
         val specs = listOf(
             KpiSpec("Projects", c.optInt("projects").toString(), "Portfolio showcase", R.drawable.ic_briefcase, R.drawable.bg_circle_indigo_soft, R.color.brand_primary),
-            KpiSpec("Blog Posts", c.optInt("posts").toString(), "Published articles", R.drawable.ic_chart, R.drawable.bg_circle_amber_soft, R.color.status_warning),
+            KpiSpec("Blog Posts", c.optInt("posts").toString(), "Published articles", R.drawable.ic_article, R.drawable.bg_circle_amber_soft, R.color.status_warning),
             KpiSpec("Services", c.optInt("services").toString(), "Live catalog", R.drawable.ic_layers, R.drawable.bg_circle_emerald_soft, R.color.status_success),
             KpiSpec("Pricing Plans", c.optInt("plans").toString(), "Active packages", R.drawable.ic_star, R.drawable.bg_circle_indigo_soft, R.color.brand_accent),
             KpiSpec("Testimonials", c.optInt("testimonials").toString(), "Client reviews", R.drawable.ic_check_circle, R.drawable.bg_circle_emerald_soft, R.color.status_success),
-            KpiSpec("Videos", c.optInt("videos").toString(), "Media reels", R.drawable.ic_info, R.drawable.bg_circle_rose_soft, R.color.status_danger),
-            KpiSpec("Skills", c.optInt("skills").toString(), "Tech stack", R.drawable.ic_shield, R.drawable.bg_circle_indigo_soft, R.color.brand_primary_dark),
-            KpiSpec("Albums", c.optInt("albums").toString(), "Gallery sets", R.drawable.ic_more, R.drawable.bg_circle_amber_soft, R.color.status_warning)
+            KpiSpec("Videos", c.optInt("videos").toString(), "Media reels", R.drawable.ic_video, R.drawable.bg_circle_rose_soft, R.color.status_danger),
+            KpiSpec("Skills", c.optInt("skills").toString(), "Tech stack", R.drawable.ic_code, R.drawable.bg_circle_indigo_soft, R.color.brand_primary_dark),
+            KpiSpec("Albums", c.optInt("albums").toString(), "Gallery sets", R.drawable.ic_gallery, R.drawable.bg_circle_amber_soft, R.color.status_warning)
         )
         populateKpiGrid(binding.contentGrid, specs)
     }
@@ -318,6 +320,7 @@ class DashboardFragment : Fragment() {
                 GridLayout.spec(idx % cols, 1f)
             ).apply {
                 width = 0
+                setGravity(android.view.Gravity.FILL_HORIZONTAL)
                 setMargins(margin, margin, margin, margin)
             }
             grid.addView(card, lp)

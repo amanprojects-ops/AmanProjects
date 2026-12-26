@@ -15,6 +15,7 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:minHeight="142dp"
         android:orientation="vertical"
         android:padding="14dp">
 
@@ -72,6 +73,7 @@
             android:ellipsize="end"
             android:lineSpacingExtra="2dp"
             android:maxLines="2"
+            android:minLines="2"
             android:text="Service description..."
             android:textColor="@color/text_secondary"
             android:textSize="12sp" />

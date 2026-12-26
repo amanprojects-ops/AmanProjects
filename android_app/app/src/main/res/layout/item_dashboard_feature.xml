@@ -16,6 +16,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
+        android:minHeight="76dp"
         android:orientation="horizontal"
         android:padding="13dp">
 
@@ -63,5 +64,13 @@
                 android:textColor="@color/text_secondary"
                 android:textSize="11sp" />
         </LinearLayout>
+
+        <ImageView
+            android:layout_width="18dp"
+            android:layout_height="18dp"
+            android:layout_marginStart="4dp"
+            android:contentDescription="Open"
+            android:src="@drawable/ic_chevron_right"
+            app:tint="@color/text_muted" />
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

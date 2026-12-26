@@ -90,16 +90,29 @@ class UsersActivity : AppCompatActivity() {
             setPadding(pad, pad / 2, pad, pad / 2)
         }
         val etName = EditText(this).apply { hint = "Full Name"; setText(existing?.name ?: "") }
-        val etEmail = EditText(this).apply { hint = "Email Address"; setText(existing?.email ?: "") }
-        val etPhone = EditText(this).apply { hint = "Phone (optional)"; setText(existing?.phone ?: "") }
+        val etEmail = EditText(this).apply {
+            hint = "Email Address"
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
+            setText(existing?.email ?: "")
+        }
+        val etPhone = EditText(this).apply {
+            hint = "Phone (optional)"
+            inputType = android.text.InputType.TYPE_CLASS_PHONE
+            setText(existing?.phone ?: "")
+        }
         val etPass = EditText(this).apply {
             hint = if (existing == null) "Password (min 6 chars)" else "New Password (leave blank to keep)"
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
+        val cbActive = CheckBox(this).apply {
+            text = "Account Active (can login)"
+            isChecked = existing?.isActive ?: true
         }
         container.addView(etName)
         container.addView(etEmail)
         container.addView(etPhone)
         container.addView(etPass)
+        container.addView(cbActive)
 
         container.addView(TextView(this).apply {
             text = "Assign Role(s)"
@@ -129,8 +142,9 @@ class UsersActivity : AppCompatActivity() {
                 }
                 val body = JSONObject().apply {
                     put("name", etName.text.toString().trim())
-                    put("email", etEmail.text.toString().trim())
+                    put("email", etEmail.text.toString().trim().lowercase())
                     put("phone", etPhone.text.toString().trim())
+                    put("is_active", cbActive.isChecked)
                     put("role_ids", JSONArray(pickedRoleIds))
                     etPass.text.toString().takeIf { it.isNotBlank() }?.let { put("password", it) }
                 }

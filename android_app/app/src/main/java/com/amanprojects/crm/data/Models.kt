@@ -194,7 +194,7 @@ data class RoleItem(
     }
 }
 
-data class PermissionItem(val id: Int, val name: String, val description: String)
+data class PermissionItem(val id: Int, val name: String, val description: String, val group: String = "General")
 
 data class ApiTokenItem(
     val id: Int,

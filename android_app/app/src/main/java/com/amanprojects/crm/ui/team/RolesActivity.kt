@@ -76,7 +76,14 @@ class RolesActivity : AppCompatActivity() {
             val pArr = data.optJSONArray("permissions") ?: JSONArray()
             for (i in 0 until pArr.length()) {
                 val p = pArr.optJSONObject(i) ?: continue
-                permissions.add(PermissionItem(p.optInt("id"), p.optString("name"), p.optString("description")))
+                permissions.add(
+                    PermissionItem(
+                        id = p.optInt("id"),
+                        name = p.optString("name"),
+                        description = p.optString("description"),
+                        group = p.optString("group", "General").ifBlank { "General" }
+                    )
+                )
             }
             binding.tvEmpty.visibility = if (roles.isEmpty()) View.VISIBLE else View.GONE
             adapter.notifyDataSetChanged()
@@ -85,10 +92,10 @@ class RolesActivity : AppCompatActivity() {
 
     private fun showRoleDialog(existing: RoleItem?) {
         val scroll = ScrollView(this)
+        val pad = (18 * resources.displayMetrics.density).toInt()
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            val pad = (20 * resources.displayMetrics.density).toInt()
-            setPadding(pad, pad / 2, pad, pad / 2)
+            setPadding(pad, pad / 2, pad, pad)
         }
         val etName = EditText(this).apply {
             hint = "Role Name (e.g. Support Agent)"
@@ -96,34 +103,93 @@ class RolesActivity : AppCompatActivity() {
             isEnabled = existing == null
         }
         val etDesc = EditText(this).apply {
-            hint = "Description"
+            hint = "Short role description"
             setText(existing?.description ?: "")
         }
         container.addView(etName)
         container.addView(etDesc)
 
         container.addView(TextView(this).apply {
-            text = "Permissions Matrix"
-            textSize = 13f
-            setPadding(0, 18, 0, 6)
+            text = "All Feature Permissions (${permissions.size})"
+            textSize = 14f
+            setTextColor(ContextCompat.getColor(this@RolesActivity, R.color.brand_primary_dark))
+            setPadding(0, (14 * resources.displayMetrics.density).toInt(), 0, (4 * resources.displayMetrics.density).toInt())
             setTypeface(null, android.graphics.Typeface.BOLD)
         })
 
-        val boxes = permissions.map { p ->
-            CheckBox(this).apply {
-                text = "${p.name} — ${p.description}"
-                isChecked = existing?.permissionIds?.contains(p.id) == true
-                tag = p.id
-            }.also { container.addView(it) }
+        val allBoxes = mutableListOf<CheckBox>()
+        val grouped = permissions.groupBy { it.group }
+
+        // Global select all / clear all bar
+        val topActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        topActions.addView(MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
+            text = "Select All"
+            isAllCaps = false
+            textSize = 11f
+            setOnClickListener { allBoxes.forEach { it.isChecked = true } }
+        }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = 8 })
+        topActions.addView(MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
+            text = "Clear All"
+            isAllCaps = false
+            textSize = 11f
+            setOnClickListener { allBoxes.forEach { it.isChecked = false } }
+        }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        container.addView(topActions)
+
+        grouped.forEach { (groupName, groupPerms) ->
+            val groupBoxes = mutableListOf<CheckBox>()
+            val headerRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                setBackgroundResource(R.drawable.bg_pill_soft)
+                val p = (8 * resources.displayMetrics.density).toInt()
+                setPadding(p * 2, p, p, p)
+                gravity = android.view.Gravity.CENTER_VERTICAL
+            }
+            headerRow.addView(TextView(this).apply {
+                text = "$groupName (${groupPerms.size})"
+                textSize = 12.5f
+                setTypeface(null, android.graphics.Typeface.BOLD)
+                setTextColor(ContextCompat.getColor(this@RolesActivity, R.color.brand_primary))
+            }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+
+            headerRow.addView(TextView(this).apply {
+                text = "Toggle"
+                textSize = 11f
+                setTypeface(null, android.graphics.Typeface.BOLD)
+                setTextColor(ContextCompat.getColor(this@RolesActivity, R.color.brand_primary_dark))
+                setPadding(12, 4, 12, 4)
+                setOnClickListener {
+                    val anyUnchecked = groupBoxes.any { !it.isChecked }
+                    groupBoxes.forEach { it.isChecked = anyUnchecked }
+                }
+            })
+
+            container.addView(headerRow, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                topMargin = (12 * resources.displayMetrics.density).toInt()
+                bottomMargin = (4 * resources.displayMetrics.density).toInt()
+            })
+
+            groupPerms.forEach { p ->
+                val box = CheckBox(this).apply {
+                    text = "${UiUtils.prettyLabel(p.name.replace('.', ' '))}\n${p.description}"
+                    textSize = 12f
+                    isChecked = existing?.permissionIds?.contains(p.id) == true || existing?.name == "super-admin"
+                    tag = p.id
+                    setPadding(8, 6, 8, 6)
+                }
+                groupBoxes.add(box)
+                allBoxes.add(box)
+                container.addView(box)
+            }
         }
         scroll.addView(container)
 
         AlertDialog.Builder(this)
-            .setTitle(if (existing == null) "Create Role" else "Permissions: ${UiUtils.prettyLabel(existing.name)}")
+            .setTitle(if (existing == null) "Create New Role" else "Permissions: ${UiUtils.prettyLabel(existing.name)}")
             .setView(scroll)
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Save") { _, _ ->
-                val pIds = boxes.filter { it.isChecked }.map { it.tag as Int }
+                val pIds = allBoxes.filter { it.isChecked }.map { it.tag as Int }
                 val body = JSONObject().apply {
                     if (existing == null) put("name", etName.text.toString().trim())
                     put("description", etDesc.text.toString().trim())
@@ -158,7 +224,7 @@ class RolesActivity : AppCompatActivity() {
         override fun onBindViewHolder(h: VH, position: Int) {
             val r = roles[position]
             h.tvTitle.text = UiUtils.prettyLabel(r.name)
-            h.tvBadge.text = "${r.permissionIds.size} perms"
+            h.tvBadge.text = if (r.name == "super-admin") "All (${permissions.size})" else "${r.permissionIds.size} perms"
             h.tvSub.text = r.description.ifBlank { "Custom role" }
             h.tvMeta.visibility = View.VISIBLE
             h.tvMeta.text = "Users: ${r.usersCount}${if (r.isSystem) " · System Role" else ""}"
@@ -168,15 +234,19 @@ class RolesActivity : AppCompatActivity() {
             h.actions.addView(MaterialButton(this@RolesActivity, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
                 text = "Edit Permissions"
                 isAllCaps = false
+                textSize = 12f
+                minimumHeight = 0
                 setBackgroundColor(ContextCompat.getColor(this@RolesActivity, R.color.brand_primary_soft))
                 setTextColor(ContextCompat.getColor(this@RolesActivity, R.color.brand_primary))
                 setOnClickListener { showRoleDialog(r) }
-            }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = 6 })
+            }, LinearLayout.LayoutParams(0, (38 * resources.displayMetrics.density).toInt(), 1f).apply { marginEnd = 6 })
 
             if (!r.isSystem) {
                 h.actions.addView(MaterialButton(this@RolesActivity, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
                     text = "Del"
                     isAllCaps = false
+                    textSize = 12f
+                    minimumHeight = 0
                     setTextColor(ContextCompat.getColor(this@RolesActivity, R.color.status_danger))
                     setOnClickListener {
                         SweetDialog.confirm(this@RolesActivity, "Delete Role?", "Delete \"${r.name}\"?", "Delete", isDestructive = true) {
@@ -185,7 +255,7 @@ class RolesActivity : AppCompatActivity() {
                             }
                         }
                     }
-                })
+                }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, (38 * resources.displayMetrics.density).toInt()))
             }
         }
     }

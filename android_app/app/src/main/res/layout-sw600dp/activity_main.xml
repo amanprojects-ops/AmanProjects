@@ -8,24 +8,27 @@
     <!-- Tablet Left Navigation Rail -->
     <com.google.android.material.navigationrail.NavigationRailView
         android:id="@+id/navRail"
-        android:layout_width="84dp"
+        android:layout_width="86dp"
         android:layout_height="0dp"
         android:background="@color/surface_dark"
-        app:itemIconTint="@color/white"
-        app:itemTextColor="#E2E8F0"
+        app:headerLayout="@layout/nav_rail_header"
+        app:itemActiveIndicatorStyle="@style/NavActiveIndicator.Dark"
+        app:itemIconSize="23dp"
+        app:itemIconTint="@color/nav_item_tint_dark"
+        app:itemTextColor="@color/nav_item_tint_dark"
         app:labelVisibilityMode="labeled"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent"
         app:menu="@menu/bottom_nav_menu" />
 
-    <!-- Top Dark App Bar -->
+    <!-- Consistent Dark Top App Bar -->
     <LinearLayout
         android:id="@+id/topBar"
         android:layout_width="0dp"
         android:layout_height="64dp"
-        android:background="@color/surface_card"
-        android:elevation="2dp"
+        android:background="@color/surface_dark"
+        android:elevation="4dp"
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingHorizontal="20dp"
@@ -44,16 +47,16 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Dashboard"
-                android:textColor="@color/text_primary"
-                android:textSize="21sp"
+                android:textColor="@color/white"
+                android:textSize="20sp"
                 android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/tvTopSubtitle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="AmanProjects CRM · Tablet Workspace"
-                android:textColor="@color/text_secondary"
+                android:text="AmanProjects CRM"
+                android:textColor="#94A3B8"
                 android:textSize="12sp" />
         </LinearLayout>
 
@@ -61,20 +64,20 @@
             android:id="@+id/tvRoleChip"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginEnd="14dp"
+            android:layout_marginEnd="12dp"
             android:background="@drawable/bg_pill_soft"
             android:paddingHorizontal="12dp"
             android:paddingVertical="5dp"
             android:text="Admin"
             android:textColor="@color/brand_primary"
-            android:textSize="12sp"
+            android:textSize="11.5sp"
             android:textStyle="bold" />
 
         <FrameLayout
             android:id="@+id/btnReminders"
             android:layout_width="42dp"
             android:layout_height="42dp"
-            android:background="@drawable/bg_pill_soft"
+            android:background="?attr/selectableItemBackgroundBorderless"
             android:clickable="true"
             android:focusable="true">
 
@@ -84,14 +87,14 @@
                 android:layout_gravity="center"
                 android:contentDescription="Reminders"
                 android:src="@drawable/ic_bell"
-                app:tint="@color/brand_primary" />
+                app:tint="@color/white" />
 
             <TextView
                 android:id="@+id/tvBellBadge"
                 android:layout_width="18dp"
                 android:layout_height="18dp"
                 android:layout_gravity="end|top"
-                android:layout_marginTop="2dp"
+                android:layout_marginTop="4dp"
                 android:layout_marginEnd="2dp"
                 android:background="@drawable/bg_circle_rose_soft"
                 android:gravity="center"
