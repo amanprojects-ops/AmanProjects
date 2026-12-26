@@ -12,6 +12,7 @@ import androidx.core.content.ContextCompat
 import com.amanprojects.crm.AppConfig
 import com.amanprojects.crm.R
 import com.amanprojects.crm.core.ApiClient
+import com.amanprojects.crm.core.LoadingHelper
 import com.amanprojects.crm.core.SessionManager
 import com.amanprojects.crm.core.SweetDialog
 import com.amanprojects.crm.core.UiUtils
@@ -59,9 +60,9 @@ class LeadDetailActivity : AppCompatActivity() {
     }
 
     private fun loadLead() {
-        val loading = SweetDialog.loading(this, "Loading profile...")
+        LoadingHelper.show(binding.pageLoader.root, "Loading profile...")
         ApiClient.get(this, "${AppConfig.API_LEADS}/$leadId") { res ->
-            loading.dismiss()
+            LoadingHelper.hide(binding.pageLoader.root)
             if (!res.ok) {
                 SweetDialog.error(this, "Error", res.message) { finish() }
                 return@get

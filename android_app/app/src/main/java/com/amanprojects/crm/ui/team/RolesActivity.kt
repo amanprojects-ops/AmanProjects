@@ -17,6 +17,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.amanprojects.crm.AppConfig
 import com.amanprojects.crm.R
 import com.amanprojects.crm.core.ApiClient
+import com.amanprojects.crm.core.LoadingHelper
 import com.amanprojects.crm.core.SweetDialog
 import com.amanprojects.crm.core.UiUtils
 import com.amanprojects.crm.data.PermissionItem
@@ -52,9 +53,14 @@ class RolesActivity : AppCompatActivity() {
         loadRoles()
     }
 
+    private var isFirstLoad = true
+
     private fun loadRoles() {
-        binding.swipeRefresh.isRefreshing = true
+        if (isFirstLoad) LoadingHelper.show(binding.pageLoader.root, "Loading roles & permissions...")
+        else binding.swipeRefresh.isRefreshing = true
         ApiClient.get(this, AppConfig.API_ROLES) { res ->
+            isFirstLoad = false
+            LoadingHelper.hide(binding.pageLoader.root)
             binding.swipeRefresh.isRefreshing = false
             if (!res.ok) {
                 SweetDialog.error(this, "Access Denied", res.message) { finish() }

@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/surface_bg">
+
+<LinearLayout
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/surface_bg"
@@ -163,3 +168,8 @@
         android:textAllCaps="false"
         android:visibility="gone" />
 </LinearLayout>
+
+    <include
+        android:id="@+id/pageLoader"
+        layout="@layout/view_loading_overlay" />
+</FrameLayout>

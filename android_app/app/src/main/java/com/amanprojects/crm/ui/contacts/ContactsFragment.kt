@@ -13,6 +13,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.amanprojects.crm.AppConfig
 import com.amanprojects.crm.R
 import com.amanprojects.crm.core.ApiClient
+import com.amanprojects.crm.core.LoadingHelper
 import com.amanprojects.crm.core.SweetDialog
 import com.amanprojects.crm.core.UiUtils
 import com.amanprojects.crm.data.ContactInquiry
@@ -56,11 +57,19 @@ class ContactsFragment : Fragment() {
         loadContacts()
     }
 
+    private var isFirstLoad = true
+
     private fun loadContacts() {
         val ctx = context ?: return
-        binding.swipeRefresh.isRefreshing = true
+        if (isFirstLoad) {
+            LoadingHelper.show(binding.pageLoader.root, "Loading inquiries...")
+        } else {
+            binding.swipeRefresh.isRefreshing = true
+        }
         ApiClient.get(ctx, "${AppConfig.API_CONTACTS}?filter=$currentFilter") { res ->
             val b = _binding ?: return@get
+            isFirstLoad = false
+            LoadingHelper.hide(b.pageLoader.root)
             b.swipeRefresh.isRefreshing = false
             if (!res.ok) {
                 SweetDialog.error(ctx, "Access Denied", res.message)

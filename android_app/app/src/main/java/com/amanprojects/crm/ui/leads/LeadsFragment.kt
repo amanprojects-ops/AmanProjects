@@ -17,6 +17,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.amanprojects.crm.AppConfig
 import com.amanprojects.crm.R
 import com.amanprojects.crm.core.ApiClient
+import com.amanprojects.crm.core.LoadingHelper
 import com.amanprojects.crm.core.SessionManager
 import com.amanprojects.crm.core.SweetDialog
 import com.amanprojects.crm.core.UiUtils
@@ -110,6 +111,8 @@ class LeadsFragment : Fragment() {
         loadLeads(reset = true)
     }
 
+    private var isFirstLoad = true
+
     private fun loadLeads(reset: Boolean) {
         val ctx = context ?: return
         if (reset) {
@@ -117,13 +120,19 @@ class LeadsFragment : Fragment() {
             selectedIds.clear()
             updateBulkBar()
         }
-        binding.swipeRefresh.isRefreshing = true
+        if (isFirstLoad) {
+            LoadingHelper.show(binding.pageLoader.root, "Loading leads...")
+        } else {
+            binding.swipeRefresh.isRefreshing = true
+        }
 
         val search = URLEncoder.encode(binding.etSearch.text?.toString()?.trim().orEmpty(), "UTF-8")
         val endpoint = "${AppConfig.API_LEADS}?quick_group=$currentGroup&search=$search&page=$currentPage&per_page=15"
 
         ApiClient.get(ctx, endpoint) { res ->
             val b = _binding ?: return@get
+            isFirstLoad = false
+            LoadingHelper.hide(b.pageLoader.root)
             b.swipeRefresh.isRefreshing = false
             if (!res.ok) {
                 SweetDialog.error(ctx, "Failed to Load Leads", res.message)

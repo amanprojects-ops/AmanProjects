@@ -15,8 +15,8 @@ import androidx.fragment.app.Fragment
 import com.amanprojects.crm.AppConfig
 import com.amanprojects.crm.MainActivity
 import com.amanprojects.crm.R
-import com.amanprojects.crm.SetupActivity
 import com.amanprojects.crm.core.ApiClient
+import com.amanprojects.crm.core.LoadingHelper
 import com.amanprojects.crm.core.SessionManager
 import com.amanprojects.crm.core.SweetDialog
 import com.amanprojects.crm.core.UiUtils
@@ -64,7 +64,7 @@ class DashboardFragment : Fragment() {
         session = SessionManager(requireContext())
         val firstName = session.getUserName().substringBefore(' ')
         binding.tvWelcome.text = "Hello, $firstName!"
-        binding.tvSubtitle.text = "${session.getPrimaryRoleLabel()} · ${AppConfig.getBaseUrl(requireContext())}"
+        binding.tvSubtitle.text = "${session.getPrimaryRoleLabel()} · AmanProjects Workspace"
 
         val isTab = UiUtils.isTablet(requireContext())
         binding.kpiGrid.columnCount = if (isTab) 4 else 2
@@ -74,7 +74,6 @@ class DashboardFragment : Fragment() {
 
         binding.btnQuickLeads.setOnClickListener { (activity as? MainActivity)?.selectNavTab(R.id.nav_leads) }
         binding.btnQuickCalls.setOnClickListener { (activity as? MainActivity)?.selectNavTab(R.id.nav_calls) }
-        binding.btnQuickServer.setOnClickListener { startActivity(Intent(requireContext(), SetupActivity::class.java)) }
 
         binding.tvSeeAllCalls.setOnClickListener { (activity as? MainActivity)?.selectNavTab(R.id.nav_calls) }
         binding.tvSeeAllLeads.setOnClickListener { (activity as? MainActivity)?.selectNavTab(R.id.nav_leads) }
@@ -86,12 +85,20 @@ class DashboardFragment : Fragment() {
         loadAll()
     }
 
+    private var isFirstLoad = true
+
     private fun loadAll() {
         val ctx = context ?: return
-        binding.swipeRefresh.isRefreshing = true
+        if (isFirstLoad) {
+            LoadingHelper.show(binding.pageLoader.root, "Loading dashboard...")
+        } else {
+            binding.swipeRefresh.isRefreshing = true
+        }
 
         ApiClient.get(ctx, AppConfig.API_DASHBOARD) { res ->
             val b = _binding ?: return@get
+            isFirstLoad = false
+            LoadingHelper.hide(b.pageLoader.root)
             b.swipeRefresh.isRefreshing = false
             if (!res.ok) {
                 b.tvOnlineBadge.text = "● OFFLINE"

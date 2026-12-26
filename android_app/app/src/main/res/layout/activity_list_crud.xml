@@ -80,4 +80,8 @@
         app:backgroundTint="@color/brand_primary"
         app:icon="@drawable/ic_add"
         app:iconTint="@color/white" />
+
+    <include
+        android:id="@+id/pageLoader"
+        layout="@layout/view_loading_overlay" />
 </FrameLayout>

@@ -6,8 +6,8 @@ import android.os.Bundle
 import androidx.appcompat.app.AppCompatActivity
 import com.amanprojects.crm.AppConfig
 import com.amanprojects.crm.MainActivity
-import com.amanprojects.crm.SetupActivity
 import com.amanprojects.crm.core.ApiClient
+import com.amanprojects.crm.core.LoadingHelper
 import com.amanprojects.crm.core.SessionManager
 import com.amanprojects.crm.core.SweetDialog
 import com.amanprojects.crm.databinding.ActivityLoginBinding
@@ -31,41 +31,29 @@ class LoginActivity : AppCompatActivity() {
         setContentView(binding.root)
 
         binding.btnLogin.setOnClickListener { attemptLogin() }
-        binding.btnServerSettings.setOnClickListener {
-            startActivity(Intent(this, SetupActivity::class.java))
-        }
 
-        // If a static API token is configured (local.properties / SetupActivity), verify & auto-sign-in
-        val staticToken = AppConfig.getApiToken(this)
+        // Silent auto-login when a static build token is present and not explicitly logged out
+        val staticToken = AppConfig.getApiToken()
         if (staticToken.isNotBlank() && !intent.getBooleanExtra("skip_auto_token", false)) {
             loginWithStaticToken(staticToken)
         }
     }
 
     private fun loginWithStaticToken(staticToken: String) {
-        val loading = SweetDialog.loading(this, "Connecting with API token...")
+        LoadingHelper.show(binding.pageLoader.root, "Signing in...")
         ApiClient.get(this, AppConfig.API_AUTH_ME) { res ->
-            loading.dismiss()
-            if (res.ok && res.json != null) {
-                val userObj = res.json.optJSONObject("data")
-                if (userObj != null) {
-                    session.saveSession(staticToken, userObj)
-                    startMain()
-                    return@get
-                }
+            LoadingHelper.hide(binding.pageLoader.root)
+            val userObj = res.json?.optJSONObject("data")
+            if (res.ok && userObj != null) {
+                session.saveSession(staticToken, userObj)
+                startMain()
+            } else {
+                SweetDialog.warning(
+                    this,
+                    "Sign In Required",
+                    "Please enter your email and password to continue."
+                )
             }
-            SweetDialog.warning(
-                this,
-                "Static API Token Rejected",
-                "Configured API token could not authenticate (${res.message}). Please check Server URL / Token or sign in below."
-            )
-        }
-    }
-
-    override fun onResume() {
-        super.onResume()
-        if (::binding.isInitialized) {
-            binding.tvServerBadge.text = "Server: ${AppConfig.getBaseUrl(this)}"
         }
     }
 
@@ -78,7 +66,7 @@ class LoginActivity : AppCompatActivity() {
             return
         }
 
-        val loading = SweetDialog.loading(this, "Signing in...")
+        LoadingHelper.show(binding.pageLoader.root, "Authenticating...")
         val body = JSONObject().apply {
             put("email", email)
             put("password", password)
@@ -86,7 +74,7 @@ class LoginActivity : AppCompatActivity() {
         }
 
         ApiClient.post(this, AppConfig.API_AUTH_TOKEN, body) { res ->
-            loading.dismiss()
+            LoadingHelper.hide(binding.pageLoader.root)
             if (res.ok && res.json != null) {
                 val data = res.json.optJSONObject("data")
                 val token = data?.optString("token").orEmpty()
@@ -102,10 +90,9 @@ class LoginActivity : AppCompatActivity() {
     }
 
     private fun startMain() {
-        val intent = Intent(this, MainActivity::class.java).apply {
+        startActivity(Intent(this, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
-        }
-        startActivity(intent)
+        })
         finish()
     }
 }
