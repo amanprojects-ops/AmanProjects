@@ -31,6 +31,13 @@ class LeadDetailActivity : AppCompatActivity() {
 
     private val statuses = listOf("new", "analyzed", "verified", "contacted", "proposal_sent", "won", "lost", "disqualified")
 
+    private fun statusDisplayLabel(code: String): String = when (code.lowercase()) {
+        "won" -> "✓ Work Done (Won)"
+        "lost" -> "✕ Not Interested (Lost)"
+        "disqualified" -> "⛔ Do Not Contact (DNC)"
+        else -> UiUtils.prettyLabel(code)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityLeadDetailBinding.inflate(layoutInflater)
@@ -87,7 +94,7 @@ class LeadDetailActivity : AppCompatActivity() {
         binding.tvMeta.text = "${d.optString("category", "Business").takeIf { it != "null" && it.isNotBlank() } ?: "Business"} · ★ ${d.optDouble("rating", 0.0)} (${d.optInt("review_count", 0)} reviews)"
         binding.tvAddress.text = d.optString("address", "Address not provided").takeIf { it != "null" } ?: "Address not provided"
 
-        binding.btnChangeStatus.text = UiUtils.prettyLabel(status)
+        binding.btnChangeStatus.text = statusDisplayLabel(status)
         binding.tvContactLines.text = buildString {
             append("Phone: ${phone.ifBlank { "N/A" }}\n")
             append("Email: ${email.ifBlank { "N/A" }}\n")
@@ -225,20 +232,24 @@ class LeadDetailActivity : AppCompatActivity() {
     }
 
     private fun showStatusPicker() {
-        val labels = statuses.map { UiUtils.prettyLabel(it) }.toTypedArray()
-        AlertDialog.Builder(this)
+        val labels = statuses.map { statusDisplayLabel(it) }.toTypedArray()
+        val dialog = AlertDialog.Builder(this)
             .setTitle("Update Lead Status")
             .setItems(labels) { _, which ->
-                val body = JSONObject().put("status", statuses[which])
+                val picked = statuses[which]
+                val body = JSONObject().put("status", picked)
                 ApiClient.patch(this, "${AppConfig.API_LEADS}/$leadId/status", body) { res ->
                     if (res.ok) {
-                        SweetDialog.success(this, "Updated", res.message) { loadLead() }
+                        val extra = if (picked == "disqualified") "\n\nThis lead is moved to DNC & permanently blocked from re-sync." else ""
+                        SweetDialog.success(this, "Updated", res.message + extra) { loadLead() }
                     } else {
                         SweetDialog.error(this, "Error", res.message)
                     }
                 }
             }
-            .show()
+            .create()
+        dialog.show()
+        UiUtils.applyResponsiveDialogWidth(dialog, maxWidthDp = 420, widthFraction = 0.90f)
     }
 
     private fun runDigitalAudit() {

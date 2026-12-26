@@ -50,14 +50,18 @@ class LeadsFragment : Fragment() {
     private lateinit var adapter: LeadsAdapter
 
     private val filterOptions = listOf(
-        "all" to "All Leads",
+        "all" to "Active Leads",
         "hot_opportunity" to "Hot (No Web)",
         "in_mobile" to "IN Mobile",
         "no_mobile" to "No Mobile",
         "no_email" to "No Email",
         "no_website" to "No Website",
         "audited" to "Audited",
-        "not_audited" to "Not Audited"
+        "not_audited" to "Not Audited",
+        "won" to "✓ Work Done",
+        "lost" to "✕ Not Interested",
+        "do_not_contact" to "⛔ DNC / Blocked",
+        "closed_dnc" to "All Closed / DNC"
     )
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
@@ -282,8 +286,21 @@ class LeadsFragment : Fragment() {
                 "★ ${lead.rating} (${lead.reviewCount})"
             ).joinToString(" · ")
 
-            h.tvStatus.text = UiUtils.prettyLabel(lead.status)
+            h.tvStatus.text = when (lead.status.lowercase()) {
+                "won" -> "✓ Work Done"
+                "lost" -> "✕ Not Interested"
+                "disqualified" -> "⛔ DNC"
+                else -> UiUtils.prettyLabel(lead.status)
+            }
             h.tvStatus.setTextColor(UiUtils.statusColor(ctx, lead.status))
+
+            // Prominent effort-saving warning on closed / DNC leads
+            val closedWarning = when (lead.status.lowercase()) {
+                "disqualified" -> "⛔ DO NOT CONTACT — Skip this client"
+                "lost" -> "✕ NOT INTERESTED — Closed (No follow-up)"
+                "won" -> "✓ WORK DONE — Already converted"
+                else -> null
+            }
 
             h.tvBadgePhone.text = when {
                 lead.isIndianMobile -> "IN Mobile"
@@ -310,7 +327,11 @@ class LeadsFragment : Fragment() {
                 h.tvBadgeScore.visibility = View.GONE
             }
 
-            if (lead.nextCallLabel.isNotBlank()) {
+            if (closedWarning != null) {
+                h.tvNextCall.visibility = View.VISIBLE
+                h.tvNextCall.text = closedWarning
+                h.tvNextCall.setTextColor(UiUtils.statusColor(ctx, lead.status))
+            } else if (lead.nextCallLabel.isNotBlank()) {
                 h.tvNextCall.visibility = View.VISIBLE
                 h.tvNextCall.text = "${if (lead.nextCallOverdue) "OVERDUE" else "Call"}: ${lead.nextCallLabel}"
                 h.tvNextCall.setTextColor(
