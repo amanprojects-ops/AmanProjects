@@ -56,6 +56,7 @@ Route::get('/leads', [LeadAdminController::class, 'index'])->name('leads.index')
 Route::delete('/leads/bulk-delete', [LeadAdminController::class, 'bulkDestroy'])->name('leads.bulk-destroy');
 Route::post('/leads/bulk-assign', [LeadAdminController::class, 'bulkAssign'])->name('leads.bulk-assign');
 Route::get('/leads/{id}', [LeadAdminController::class, 'show'])->name('leads.show');
+Route::patch('/leads/{id}/status', [LeadAdminController::class, 'updateStatus'])->name('leads.status');
 Route::post('/leads/{id}/analyze', [LeadAdminController::class, 'analyze'])->name('leads.analyze');
 Route::get('/leads/{id}/audit/pdf', [LeadAdminController::class, 'auditPdf'])->name('leads.audit.pdf');
 Route::post('/leads/{id}/audit/pdf/save', [LeadAdminController::class, 'saveAuditPdf'])->name('leads.audit.save');

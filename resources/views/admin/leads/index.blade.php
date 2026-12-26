@@ -580,7 +580,7 @@
     {{-- Quick Smart Group Pills --}}
     @php
         $quickGroups = [
-            'all'             => ['label' => 'All Leads', 'icon' => 'fa-layer-group'],
+            'all'             => ['label' => 'Active Leads', 'icon' => 'fa-layer-group'],
             'hot_opportunity' => ['label' => 'Hot Opportunity (Phone + No Web)', 'icon' => 'fa-fire'],
             'in_mobile'       => ['label' => 'Valid IN Mobile', 'icon' => 'fa-mobile-screen-button'],
             'no_mobile'       => ['label' => 'No Mobile', 'icon' => 'fa-phone-slash'],
@@ -588,6 +588,10 @@
             'no_website'      => ['label' => 'No Website', 'icon' => 'fa-ban'],
             'audited'         => ['label' => 'Audited', 'icon' => 'fa-check-double'],
             'not_audited'     => ['label' => 'Not Audited', 'icon' => 'fa-clock'],
+            'won'             => ['label' => 'Kaam Hua (Won)', 'icon' => 'fa-circle-check'],
+            'lost'            => ['label' => 'Baat Nahi Bani (Lost)', 'icon' => 'fa-circle-xmark'],
+            'do_not_contact'  => ['label' => 'Do Not Contact (DNC)', 'icon' => 'fa-user-slash'],
+            'closed_dnc'      => ['label' => 'All Closed / DNC', 'icon' => 'fa-box-archive'],
         ];
     @endphp
     <div class="admin-card mb-3">
@@ -1053,6 +1057,59 @@
                     </div>
 
                     <div class="lead-card-footer">
+                        <div class="d-flex align-items-center gap-1 flex-wrap">
+                            <span class="small fw-bold text-muted me-1"><i class="fa-solid fa-tag me-1"></i>Mark:</span>
+                            <form action="{{ route('admin.leads.status', $lead->id) }}" method="POST" class="d-inline">
+                                @csrf @method('PATCH')
+                                <input type="hidden" name="status" value="contacted">
+                                <button type="submit" class="btn btn-sm {{ $lead->status === 'contacted' ? 'btn-info text-white' : 'btn-outline-info' }}" style="border-radius: 7px; font-size: 11px; padding: 3px 8px;">
+                                    <i class="fa-solid fa-phone-volume me-1"></i>Baat Hui
+                                </button>
+                            </form>
+                            <form action="{{ route('admin.leads.status', $lead->id) }}" method="POST" class="d-inline">
+                                @csrf @method('PATCH')
+                                <input type="hidden" name="status" value="verified">
+                                <button type="submit" class="btn btn-sm {{ $lead->status === 'verified' ? 'btn-primary' : 'btn-outline-primary' }}" style="border-radius: 7px; font-size: 11px; padding: 3px 8px;">
+                                    Interested
+                                </button>
+                            </form>
+                            <form action="{{ route('admin.leads.status', $lead->id) }}" method="POST" class="d-inline">
+                                @csrf @method('PATCH')
+                                <input type="hidden" name="status" value="won">
+                                <button type="submit" class="btn btn-sm {{ $lead->status === 'won' ? 'btn-success' : 'btn-outline-success' }}" style="border-radius: 7px; font-size: 11px; padding: 3px 8px;">
+                                    <i class="fa-solid fa-check me-1"></i>Kaam Hua
+                                </button>
+                            </form>
+                            <form action="{{ route('admin.leads.status', $lead->id) }}" method="POST" class="d-inline">
+                                @csrf @method('PATCH')
+                                <input type="hidden" name="status" value="lost">
+                                <button type="submit" class="btn btn-sm {{ $lead->status === 'lost' ? 'btn-warning text-dark' : 'btn-outline-warning' }}" style="border-radius: 7px; font-size: 11px; padding: 3px 8px;">
+                                    <i class="fa-solid fa-xmark me-1"></i>Baat Nahi Bani
+                                </button>
+                            </form>
+                            <form action="{{ route('admin.leads.status', $lead->id) }}" method="POST" class="d-inline"
+                                  data-confirm="Mark {{ $lead->business_name }} as Do Not Contact? It will be moved out of Active Leads &amp; blocked from future re-sync."
+                                  data-confirm-title="Mark DNC?"
+                                  data-confirm-type="warning">
+                                @csrf @method('PATCH')
+                                <input type="hidden" name="status" value="disqualified">
+                                <button type="submit" class="btn btn-sm {{ $lead->status === 'disqualified' ? 'btn-danger' : 'btn-outline-danger' }}" style="border-radius: 7px; font-size: 11px; padding: 3px 8px;">
+                                    <i class="fa-solid fa-ban me-1"></i>DNC
+                                </button>
+                            </form>
+                            @if(in_array($lead->status, ['won', 'lost', 'disqualified'], true))
+                                <form action="{{ route('admin.leads.status', $lead->id) }}" method="POST" class="d-inline">
+                                    @csrf @method('PATCH')
+                                    <input type="hidden" name="status" value="new">
+                                    <button type="submit" class="btn btn-sm btn-outline-secondary" style="border-radius: 7px; font-size: 11px; padding: 3px 8px;">
+                                        <i class="fa-solid fa-rotate-left me-1"></i>Reopen
+                                    </button>
+                                </form>
+                            @endif
+                        </div>
+                    </div>
+
+                    <div class="lead-card-footer" style="margin-top: 8px; padding-top: 10px;">
                         <div class="small text-muted">
                             <i class="fa-regular fa-clock me-1"></i>Captured {{ $lead->created_at->format('M d, Y h:i A') }}
                             &bull; Source: <span class="badge bg-light text-secondary">{{ $lead->provenance_source ?? 'extension_assisted' }}</span>
