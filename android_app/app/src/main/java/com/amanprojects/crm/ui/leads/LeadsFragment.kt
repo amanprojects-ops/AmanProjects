@@ -1,4 +1,4 @@
-adpackage com.amanprojects.crm.ui.leads
+package com.amanprojects.crm.ui.leads
 
 import android.content.Intent
 import android.os.Bundle
