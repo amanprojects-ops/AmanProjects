@@ -32,10 +32,34 @@ android {
         buildConfigField("String", "DEFAULT_API_TOKEN", "\"${staticApiToken.replace("\"", "\\\"")}\"")
     }
 
+    val keystoreFile = localProps.getProperty("KEYSTORE_FILE")?.trim()
+    val keystorePassword = localProps.getProperty("KEYSTORE_PASSWORD")?.trim()
+    val keyAliasName = localProps.getProperty("KEY_ALIAS")?.trim()
+    val keyAliasPassword = localProps.getProperty("KEY_PASSWORD")?.trim()
+    val hasReleaseSigning = !keystoreFile.isNullOrEmpty() &&
+        !keystorePassword.isNullOrEmpty() &&
+        !keyAliasName.isNullOrEmpty() &&
+        !keyAliasPassword.isNullOrEmpty() &&
+        file(keystoreFile).exists()
+
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = file(keystoreFile!!)
+                storePassword = keystorePassword
+                keyAlias = keyAliasName
+                keyPassword = keyAliasPassword
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

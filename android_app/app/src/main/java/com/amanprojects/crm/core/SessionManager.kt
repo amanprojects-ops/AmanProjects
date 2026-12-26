@@ -6,8 +6,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 class SessionManager(context: Context) {
-    private val appCtx = context.applicationContext
-    private val prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    private val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     companion object {
         private const val PREFS_NAME = "aman_crm_session"
@@ -52,7 +51,7 @@ class SessionManager(context: Context) {
     fun getToken(): String? {
         val runtime = prefs.getString(KEY_TOKEN, null)?.takeIf { it.isNotBlank() }
         if (runtime != null) return runtime
-        return AppConfig.getApiToken(appCtx).takeIf { it.isNotBlank() }
+        return AppConfig.getApiToken().takeIf { it.isNotBlank() }
     }
 
     fun hasRuntimeToken(): Boolean = !prefs.getString(KEY_TOKEN, null).isNullOrBlank()

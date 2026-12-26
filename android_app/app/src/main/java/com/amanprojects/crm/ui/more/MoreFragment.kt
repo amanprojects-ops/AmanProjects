@@ -10,9 +10,9 @@ import android.widget.TextView
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import com.amanprojects.crm.AppConfig
+import com.amanprojects.crm.BuildConfig
 import com.amanprojects.crm.MainActivity
 import com.amanprojects.crm.R
-import com.amanprojects.crm.SetupActivity
 import com.amanprojects.crm.core.ApiClient
 import com.amanprojects.crm.core.SessionManager
 import com.amanprojects.crm.core.SweetDialog
@@ -38,7 +38,7 @@ class MoreFragment : Fragment() {
         binding.tvUserName.text = session.getUserName()
         binding.tvUserEmail.text = session.getUserEmail()
         binding.tvUserRole.text = session.getPrimaryRoleLabel()
-        binding.tvServerInfo.text = "Connected API: ${AppConfig.apiBaseUrl(requireContext())}"
+        binding.tvAppVersion.text = "AmanProjects CRM · v${BuildConfig.VERSION_NAME}"
 
         if (session.hasPermission("users.manage")) {
             addMenuItem("Team Members & Staff", "Create users, assign roles & control active status") {
@@ -57,9 +57,6 @@ class MoreFragment : Fragment() {
         }
         addMenuItem("Portfolio & Content Summary", "Projects, Blogs, Services, Plans, Testimonials & Media counts") {
             showContentSummary()
-        }
-        addMenuItem("Server & API URL Settings", "Switch between live domain & local XAMPP server") {
-            startActivity(Intent(requireContext(), SetupActivity::class.java))
         }
 
         binding.btnLogout.setOnClickListener {

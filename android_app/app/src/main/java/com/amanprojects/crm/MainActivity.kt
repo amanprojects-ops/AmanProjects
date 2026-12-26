@@ -218,7 +218,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     fun logoutNow() {
-        val wasStaticOnly = session.getToken() == AppConfig.getApiToken(this) && AppConfig.hasStaticToken(this)
+        val wasStaticOnly = session.getToken() == AppConfig.getApiToken() && AppConfig.hasStaticToken()
         if (wasStaticOnly) {
             // Do not revoke the shared static API token from the server on logout
             session.clear()

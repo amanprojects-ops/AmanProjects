@@ -154,3 +154,35 @@ Build time par `app/build.gradle.kts` in values ko `BuildConfig.DEFAULT_BASE_URL
 - Agar `API_TOKEN` set hai, to app open hote hi `/api/v1/auth/me` se automatically authenticate ho jata hai.
 - Logout karne par shared static token server se revoke nahi hota (sirf local session clear hoti hai).
 - Aap app ke andar **Configure Server URL** (`SetupActivity`) screen se bhi Base URL aur API Token test/override kar sakte hain.
+
+
+## Signed Release APK Build Steps
+
+1. **Generate Release Keystore (sirf ek baar):**
+   ```powershell
+   & "C:\Program Files\Android\Android Studio\jbr\bin\keytool.exe" -genkeypair -v `
+     -keystore "c:\xampp\htdocs\AmanProjects\android_app\amanprojects-release.jks" `
+     -alias amanprojects_key -keyalg RSA -keysize 2048 -validity 10000
+   ```
+   *(Ye `.jks` file `.gitignore` mein safe hai — kabhi GitHub par push na karein.)*
+
+2. **`android_app/local.properties` mein static API & signing details add karein:**
+   ```properties
+   API_BASE_URL=https://amanprojects.com
+   API_TOKEN=
+   KEYSTORE_FILE=c:/xampp/htdocs/AmanProjects/android_app/amanprojects-release.jks
+   KEYSTORE_PASSWORD=YOUR_STORE_PASSWORD
+   KEY_ALIAS=amanprojects_key
+   KEY_PASSWORD=YOUR_KEY_PASSWORD
+   ```
+
+3. **Release APK build karein:**
+   ```powershell
+   $env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
+   $env:ANDROID_HOME = "C:\Users\Technical Aman\AppData\Local\Android\Sdk"
+   $gradle = (Get-ChildItem "$env:USERPROFILE\.gradle\wrapper\dists\gradle-7.5-bin" -Recurse -Filter "gradle.bat" | Select-Object -First 1).FullName
+   & $gradle -p "c:\xampp\htdocs\AmanProjects\android_app" clean assembleRelease --no-daemon
+   ```
+
+4. **Output APK path:**
+   `android_app/app/build/outputs/apk/release/app-release.apk`

@@ -56,7 +56,7 @@ object ApiClient {
         callback: (ApiResult) -> Unit
     ) {
         val appCtx = context.applicationContext
-        val fullUrl = AppConfig.apiUrl(appCtx, endpoint)
+        val fullUrl = AppConfig.apiUrl(endpoint)
         val token = SessionManager(appCtx).getToken()
 
         executor.execute {
@@ -124,7 +124,7 @@ object ApiClient {
         callback: (Boolean, File?, String) -> Unit
     ) {
         val appCtx = context.applicationContext
-        val fullUrl = AppConfig.apiUrl(appCtx, endpoint)
+        val fullUrl = AppConfig.apiUrl(endpoint)
         val token = SessionManager(appCtx).getToken()
 
         executor.execute {
