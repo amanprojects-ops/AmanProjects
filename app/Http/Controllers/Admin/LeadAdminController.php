@@ -293,8 +293,14 @@ class LeadAdminController extends Controller
             'no_website'  => $noWebsiteCount,
         ];
 
+        $closedStatuses = ['won', 'lost', 'disqualified'];
+        $wonCount = Lead::active()->where('status', 'won')->count();
+        $lostCount = Lead::active()->where('status', 'lost')->count();
+        $dncCount = Lead::active()->where('status', 'disqualified')->count();
+        $activeWorkingCount = Lead::active()->whereNotIn('status', $closedStatuses)->count();
+
         $groupCounts = [
-            'all'             => $totalActive,
+            'all'             => $activeWorkingCount,
             'hot_opportunity' => $hotOppCount,
             'in_mobile'       => $inMobileCount,
             'no_mobile'       => max(0, $totalActive - $inMobileCount),
@@ -302,6 +308,10 @@ class LeadAdminController extends Controller
             'no_website'      => $noWebsiteCount,
             'audited'         => $auditedCount,
             'not_audited'     => max(0, $totalActive - $auditedCount),
+            'won'             => $wonCount,
+            'lost'            => $lostCount,
+            'do_not_contact'  => $dncCount,
+            'closed_dnc'      => $wonCount + $lostCount + $dncCount,
         ];
 
         $categories = Lead::active()
@@ -698,6 +708,41 @@ class LeadAdminController extends Controller
 
         return redirect()->route('admin.leads.show', $id)
             ->with('success', "Proposal #{$proposal->proposal_number} approved! Dispatch link unlocked.");
+    }
+
+    /**
+     * Quick 1-click lead label / status mark (Baat Hui, Kaam Hua, Not Interested, DNC, etc.)
+     */
+    public function updateStatus(Request $request, int $id): RedirectResponse
+    {
+        $lead = Lead::findOrFail($id);
+        $actor = $request->user();
+        if ($actor && !$actor->isAdmin() && !$actor->hasPermission('leads.view_all') && (int) $lead->assigned_user_id !== (int) $actor->id) {
+            abort(403, 'You do not have permission to update this lead.');
+        }
+
+        $validated = $request->validate([
+            'status' => 'required|string|in:new,analyzed,verified,contacted,proposal_sent,won,lost,disqualified',
+        ]);
+
+        $lead->update(['status' => $validated['status']]);
+        if ($validated['status'] === 'disqualified') {
+            LeadOptOut::blockLead($lead, 'Marked Do Not Contact from admin panel', $request->ip());
+        }
+
+        $labels = [
+            'new'           => 'New (Reopened)',
+            'analyzed'      => 'Analyzed',
+            'verified'      => 'Verified / Interested',
+            'contacted'     => 'Baat Hui (Contacted)',
+            'proposal_sent' => 'Proposal Sent',
+            'won'           => 'Kaam Hua (Won)',
+            'lost'          => 'Baat Nahi Bani (Lost)',
+            'disqualified'  => 'Do Not Contact (DNC & Blocked)',
+        ];
+        $label = $labels[$validated['status']] ?? ucfirst($validated['status']);
+
+        return back()->with('success', "Lead \"{$lead->business_name}\" marked as: {$label}.");
     }
 
     /**

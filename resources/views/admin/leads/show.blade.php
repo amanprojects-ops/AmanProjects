@@ -1,4 +1,4 @@
-@extends('layouts.admin')
+er @extends('layouts.admin')
 
 @section('title', $lead->business_name . ' — Google Maps Profile')
 
@@ -305,6 +305,42 @@
                         <i class="fa-solid fa-bolt me-1"></i> Run Digital Audit
                     </button>
                 </form>
+            </div>
+            {{-- Warning banner if closed / DNC --}}
+            @if($lead->status === 'disqualified')
+                <div class="alert alert-danger py-2 px-3 small fw-semibold mb-3 mt-2" style="border-radius: 10px;">
+                    <i class="fa-solid fa-ban me-1"></i> DO NOT CONTACT (DNC) — Staff should skip this client. Blocked from future re-sync.
+                </div>
+            @elseif($lead->status === 'lost')
+                <div class="alert alert-warning py-2 px-3 small fw-semibold mb-3 mt-2" style="border-radius: 10px;">
+                    <i class="fa-solid fa-circle-xmark me-1"></i> Baat Nahi Bani (Not Interested / Closed) — Moved out of Active Leads queue.
+                </div>
+            @elseif($lead->status === 'won')
+                <div class="alert alert-success py-2 px-3 small fw-semibold mb-3 mt-2" style="border-radius: 10px;">
+                    <i class="fa-solid fa-circle-check me-1"></i> Kaam Hua (Won / Closed) — Client already converted.
+                </div>
+            @endif
+
+            {{-- 1-Click Label / Mark Status Bar --}}
+            <div class="d-flex align-items-center flex-wrap gap-2 mt-3 pt-2 border-top">
+                <span class="small fw-bold text-muted text-uppercase me-1" style="letter-spacing: 0.04em;"><i class="fa-solid fa-tag me-1"></i>Mark / Label:</span>
+                @foreach([
+                    'contacted'     => ['label' => 'Baat Hui (Contacted)', 'icon' => 'fa-phone-volume', 'on' => 'btn-info text-white', 'off' => 'btn-outline-info'],
+                    'verified'      => ['label' => 'Interested / Verified', 'icon' => 'fa-thumbs-up', 'on' => 'btn-primary', 'off' => 'btn-outline-primary'],
+                    'proposal_sent' => ['label' => 'Proposal Sent', 'icon' => 'fa-paper-plane', 'on' => 'btn-secondary', 'off' => 'btn-outline-secondary'],
+                    'won'           => ['label' => 'Kaam Hua (Won)', 'icon' => 'fa-circle-check', 'on' => 'btn-success', 'off' => 'btn-outline-success'],
+                    'lost'          => ['label' => 'Baat Nahi Bani (Lost)', 'icon' => 'fa-circle-xmark', 'on' => 'btn-warning text-dark', 'off' => 'btn-outline-warning'],
+                    'disqualified'  => ['label' => 'Do Not Contact (DNC)', 'icon' => 'fa-ban', 'on' => 'btn-danger', 'off' => 'btn-outline-danger'],
+                    'new'           => ['label' => 'Reopen (New)', 'icon' => 'fa-rotate-left', 'on' => 'btn-dark', 'off' => 'btn-outline-secondary'],
+                ] as $stCode => $stMeta)
+                    <form action="{{ route('admin.leads.status', $lead->id) }}" method="POST" class="d-inline">
+                        @csrf @method('PATCH')
+                        <input type="hidden" name="status" value="{{ $stCode }}">
+                        <button type="submit" class="btn btn-sm {{ $lead->status === $stCode ? $stMeta['on'] : $stMeta['off'] }}" style="border-radius: 8px; font-size: 12px;">
+                            <i class="fa-solid {{ $stMeta['icon'] }} me-1"></i>{{ $stMeta['label'] }}
+                        </button>
+                    </form>
+                @endforeach
             </div>
         </div>
     </div>
