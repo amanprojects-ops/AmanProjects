@@ -24,8 +24,8 @@ android {
         applicationId = "com.amanprojects.crm"
         minSdk = 24
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
 
         // Static API URL & optional Bearer API Token (set in local.properties or here)
         buildConfigField("String", "DEFAULT_BASE_URL", "\"${staticBaseUrl.replace("\"", "\\\"")}\"")
