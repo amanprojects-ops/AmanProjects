@@ -19,6 +19,7 @@ use App\Http\Controllers\Admin\WhyChooseUsController;
 use App\Http\Controllers\Admin\ProcessStepController;
 use App\Http\Controllers\Admin\HeroSettingController;
 use App\Http\Controllers\Admin\ApiTokenController;
+use App\Http\Controllers\Admin\AppReleaseController;
 use App\Http\Controllers\Admin\CallScheduleController;
 use App\Http\Controllers\Admin\LeadAdminController;
 use App\Http\Controllers\Admin\PushNotificationController;
@@ -111,4 +112,11 @@ Route::middleware('role:super-admin,admin')->group(function () {
 
     Route::get('/services-settings', [ServicesSettingController::class, 'edit'])->name('services-settings.edit');
     Route::put('/services-settings', [ServicesSettingController::class, 'update'])->name('services-settings.update');
+
+    // Android Release APK Management (Upload, Version, Activate, Delete)
+    Route::get('/app-releases', [AppReleaseController::class, 'index'])->name('app-releases.index');
+    Route::post('/app-releases', [AppReleaseController::class, 'store'])->name('app-releases.store');
+    Route::patch('/app-releases/{appRelease}/activate', [AppReleaseController::class, 'activate'])->name('app-releases.activate');
+    Route::get('/app-releases/{appRelease}/download', [AppReleaseController::class, 'download'])->name('app-releases.download');
+    Route::delete('/app-releases/{appRelease}', [AppReleaseController::class, 'destroy'])->name('app-releases.destroy');
 });
