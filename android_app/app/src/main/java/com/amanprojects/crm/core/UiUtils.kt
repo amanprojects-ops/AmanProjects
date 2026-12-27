@@ -51,25 +51,27 @@ object UiUtils {
             return
         }
         val telUri = Uri.parse("tel:${clean.replace(" ", "")}")
-        val hasCallPerm = ContextCompat.checkSelfPermission(
-            context,
-            android.Manifest.permission.CALL_PHONE
-        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
-
-        if (hasCallPerm) {
-            try {
-                context.startActivity(Intent(Intent.ACTION_CALL, telUri))
-                return
-            } catch (_: Exception) {
-                // fallback to dialer below
-            }
-        } else if (context is android.app.Activity) {
-            androidx.core.app.ActivityCompat.requestPermissions(
+        if (com.amanprojects.crm.BuildConfig.HAS_ADVANCED_TELEPHONY) {
+            val hasCallPerm = ContextCompat.checkSelfPermission(
                 context,
-                arrayOf(android.Manifest.permission.CALL_PHONE),
-                9001
-            )
-            Toast.makeText(context, "Allow 'Phone' permission for direct 1-tap calling", Toast.LENGTH_SHORT).show()
+                android.Manifest.permission.CALL_PHONE
+            ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+
+            if (hasCallPerm) {
+                try {
+                    context.startActivity(Intent(Intent.ACTION_CALL, telUri))
+                    return
+                } catch (_: Exception) {
+                    // fallback to dialer below
+                }
+            } else if (context is android.app.Activity) {
+                androidx.core.app.ActivityCompat.requestPermissions(
+                    context,
+                    arrayOf(android.Manifest.permission.CALL_PHONE),
+                    9001
+                )
+                Toast.makeText(context, "Allow 'Phone' permission for direct 1-tap calling", Toast.LENGTH_SHORT).show()
+            }
         }
 
         try {

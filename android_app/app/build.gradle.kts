@@ -32,6 +32,24 @@ android {
         buildConfigField("String", "DEFAULT_API_TOKEN", "\"${staticApiToken.replace("\"", "\\\"")}\"")
     }
 
+    flavorDimensions += "edition"
+    productFlavors {
+        // Play Protect friendly APK for direct website download (uses official CallScreeningService;
+        // excludes RECEIVE_SMS, READ_CALL_LOG, CALL_PHONE, READ_PHONE_STATE, and SYSTEM_ALERT_WINDOW).
+        create("standard") {
+            dimension = "edition"
+            buildConfigField("boolean", "HAS_ADVANCED_TELEPHONY", "false")
+            buildConfigField("String", "APP_EDITION", "\"standard\"")
+        }
+        // Full APK keeping all optional telephony features (SMS Caller ID, Call Log ID,
+        // Direct 1-tap Call, and Floating Popup overlay) for internal/Play Store distribution.
+        create("full") {
+            dimension = "edition"
+            buildConfigField("boolean", "HAS_ADVANCED_TELEPHONY", "true")
+            buildConfigField("String", "APP_EDITION", "\"full\"")
+        }
+    }
+
     val keystoreFile = localProps.getProperty("KEYSTORE_FILE")?.trim()
     val keystorePassword = localProps.getProperty("KEYSTORE_PASSWORD")?.trim()
     val keyAliasName = localProps.getProperty("KEY_ALIAS")?.trim()

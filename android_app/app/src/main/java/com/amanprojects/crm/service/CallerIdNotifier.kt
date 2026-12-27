@@ -16,6 +16,7 @@ import android.view.View
 import android.view.WindowManager
 import android.widget.TextView
 import androidx.core.app.NotificationCompat
+import com.amanprojects.crm.BuildConfig
 import com.amanprojects.crm.R
 import com.amanprojects.crm.core.CallerMatch
 import com.amanprojects.crm.core.UiUtils
@@ -93,6 +94,9 @@ object CallerIdNotifier {
     }
 
     private fun showOverlayIfAllowed(context: Context, match: CallerMatch, isSms: Boolean, rawNumber: String) {
+        if (!BuildConfig.HAS_ADVANCED_TELEPHONY) {
+            return
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(context)) {
             return
         }
