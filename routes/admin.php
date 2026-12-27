@@ -116,6 +116,7 @@ Route::middleware('role:super-admin,admin')->group(function () {
     // Android Release APK Management (Upload, Version, Activate, Delete)
     Route::get('/app-releases', [AppReleaseController::class, 'index'])->name('app-releases.index');
     Route::post('/app-releases', [AppReleaseController::class, 'store'])->name('app-releases.store');
+    Route::post('/app-releases/chunk', [AppReleaseController::class, 'uploadChunk'])->name('app-releases.chunk');
     Route::patch('/app-releases/{appRelease}/activate', [AppReleaseController::class, 'activate'])->name('app-releases.activate');
     Route::get('/app-releases/{appRelease}/download', [AppReleaseController::class, 'download'])->name('app-releases.download');
     Route::delete('/app-releases/{appRelease}', [AppReleaseController::class, 'destroy'])->name('app-releases.destroy');
