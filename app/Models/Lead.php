@@ -18,6 +18,12 @@ class Lead extends Model
         'business_name',
         'slug',
         'status',
+        'crm_label',
+        'viewed_at',
+        'last_called_at',
+        'last_call_duration_sec',
+        'call_count',
+        'last_remark',
         'category',
         'website',
         'normalized_domain',
@@ -43,10 +49,51 @@ class Lead extends Model
         'longitude'       => 'decimal:7',
         'rating'          => 'decimal:2',
         'review_count'    => 'integer',
-        'is_opted_out'    => 'boolean',
-        'captured_at'     => 'datetime',
-        'retention_until' => 'datetime',
+        'is_opted_out'           => 'boolean',
+        'captured_at'            => 'datetime',
+        'retention_until'        => 'datetime',
+        'viewed_at'              => 'datetime',
+        'last_called_at'         => 'datetime',
+        'last_call_duration_sec' => 'integer',
+        'call_count'             => 'integer',
     ];
+
+    public const CRM_LABELS = [
+        'new_unseen',
+        'viewed_not_called',
+        'called_talked',
+        'callback_scheduled',
+        'on_hold',
+        'no_answer',
+        'interested',
+        'work_done',
+        'not_interested',
+        'dnc',
+    ];
+
+    public static function statusForLabel(string $label): string
+    {
+        return match ($label) {
+            'work_done' => 'won',
+            'not_interested' => 'lost',
+            'dnc' => 'disqualified',
+            'interested' => 'verified',
+            'called_talked', 'callback_scheduled', 'on_hold', 'no_answer' => 'contacted',
+            default => 'new',
+        };
+    }
+
+    public static function labelForStatus(string $status): string
+    {
+        return match ($status) {
+            'won' => 'work_done',
+            'lost' => 'not_interested',
+            'disqualified' => 'dnc',
+            'contacted' => 'called_talked',
+            'verified', 'proposal_sent' => 'interested',
+            default => 'new_unseen',
+        };
+    }
 
     protected static function booted()
     {
@@ -97,6 +144,16 @@ class Lead extends Model
     public function callSchedules(): HasMany
     {
         return $this->hasMany(LeadCallSchedule::class)->orderBy('scheduled_at');
+    }
+
+    public function callLogs(): HasMany
+    {
+        return $this->hasMany(LeadCallLog::class)->orderByDesc('created_at');
+    }
+
+    public function latestCallLog(): HasOne
+    {
+        return $this->hasOne(LeadCallLog::class)->latestOfMany();
     }
 
     public function nextCallSchedule(): HasOne
