@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\SyncLeadRequest;
 use App\Models\IntegrationLog;
 use App\Models\Lead;
+use App\Models\LeadCallLog;
 use App\Models\LeadContact;
 use App\Models\LeadOptOut;
 use App\Models\LeadSocialProfile;
@@ -428,8 +429,11 @@ class LeadController extends Controller
 
         $quickGroup = $request->get('quick_group', 'all');
         $closedStatuses = ['won', 'lost', 'disqualified'];
+        $hasLabelCols = Schema::hasColumn('leads', 'crm_label');
 
-        if ($quickGroup === 'closed_dnc') {
+        if ($quickGroup === 'all_incl_closed') {
+            // Show every lead (active + closed + DNC) so marked leads are never hidden/lost
+        } elseif ($quickGroup === 'closed_dnc') {
             $query->whereIn('status', $closedStatuses);
         } elseif ($quickGroup === 'do_not_contact') {
             $query->where('status', 'disqualified');
@@ -437,6 +441,19 @@ class LeadController extends Controller
             $query->where('status', 'won');
         } elseif ($quickGroup === 'lost') {
             $query->where('status', 'lost');
+        } elseif ($hasLabelCols && str_starts_with($quickGroup, 'label_')) {
+            $labelMap = [
+                'label_new_unseen' => 'new_unseen',
+                'label_viewed'     => 'viewed_not_called',
+                'label_called'     => 'called_talked',
+                'label_callback'   => 'callback_scheduled',
+                'label_on_hold'    => 'on_hold',
+                'label_no_answer'  => 'no_answer',
+                'label_interested' => 'interested',
+            ];
+            if (isset($labelMap[$quickGroup])) {
+                $query->where('crm_label', $labelMap[$quickGroup]);
+            }
         } else {
             // Default active working queue hides Work Done / Not Interested / DNC unless explicitly filtered by status
             if (!$request->filled('status')) {
@@ -515,6 +532,13 @@ class LeadController extends Controller
             $arr['next_call_overdue'] = ($lead->relationLoaded('nextCallSchedule') && $lead->nextCallSchedule)
                 ? (bool) $lead->nextCallSchedule->is_overdue
                 : false;
+            $arr['crm_label'] = ($lead->crm_label ?? null) ?: Lead::labelForStatus($lead->status ?? 'new');
+            $arr['viewed_at'] = $lead->viewed_at?->toIso8601String();
+            $arr['last_called_at'] = $lead->last_called_at?->toIso8601String();
+            $arr['last_called_label'] = $lead->last_called_at?->format('M d, h:i A');
+            $arr['last_call_duration_sec'] = $lead->last_call_duration_sec !== null ? (int) $lead->last_call_duration_sec : null;
+            $arr['call_count'] = (int) ($lead->call_count ?? 0);
+            $arr['last_remark'] = $lead->last_remark ?? '';
             return $arr;
         });
 
@@ -557,6 +581,9 @@ class LeadController extends Controller
         if (Schema::hasTable('lead_call_schedules')) {
             $relations[] = 'callSchedules.user:id,name';
         }
+        if (Schema::hasTable('lead_call_logs')) {
+            $relations[] = 'callLogs.user:id,name';
+        }
 
         $lead = Lead::with($relations)->findOrFail($id);
         $this->authorizeLeadView($request, $lead);
@@ -567,6 +594,30 @@ class LeadController extends Controller
         $data['is_indian_mobile'] = $this->isIndianMobile($lead->primary_phone)
             || $lead->contacts->contains(fn ($c) => in_array($c->type, ['mobile', 'whatsapp']));
         $data['assigned_name'] = $lead->assignedUser?->name;
+        $data['crm_label'] = ($lead->crm_label ?? null) ?: Lead::labelForStatus($lead->status ?? 'new');
+        $data['viewed_at'] = $lead->viewed_at?->toIso8601String();
+        $data['last_called_at'] = $lead->last_called_at?->toIso8601String();
+        $data['last_called_label'] = $lead->last_called_at?->format('M d, Y h:i A');
+        $data['last_call_duration_sec'] = $lead->last_call_duration_sec !== null ? (int) $lead->last_call_duration_sec : null;
+        $data['call_count'] = (int) ($lead->call_count ?? 0);
+        $data['last_remark'] = $lead->last_remark ?? '';
+
+        if ($lead->relationLoaded('callLogs')) {
+            $data['call_logs'] = $lead->callLogs->map(fn ($l) => [
+                'id'                 => $l->id,
+                'direction'          => $l->direction,
+                'label'              => $l->label ?? '',
+                'started_at'         => $l->started_at?->toIso8601String(),
+                'started_at_label'   => ($l->started_at ?: $l->created_at)?->format('M d, Y h:i A'),
+                'duration_seconds'   => (int) $l->duration_seconds,
+                'duration_formatted' => $l->formatted_duration,
+                'remark'             => $l->remark ?? '',
+                'next_callback_at'   => $l->next_callback_at?->format('M d, Y h:i A'),
+                'user_name'          => $l->user?->name ?? 'Team',
+            ])->values();
+        } else {
+            $data['call_logs'] = [];
+        }
 
         if ($lead->relationLoaded('callSchedules')) {
             $data['call_schedules'] = $lead->callSchedules->map(fn ($s) => [
@@ -597,7 +648,7 @@ class LeadController extends Controller
     }
 
     /**
-     * Update lead status from mobile app
+     * Update lead status / label (with optional remark note; never wipes lead details)
      */
     public function updateStatus(Request $request, int $id): JsonResponse
     {
@@ -605,19 +656,162 @@ class LeadController extends Controller
         $this->authorizeLeadView($request, $lead);
 
         $validated = $request->validate([
-            'status' => 'required|string|in:new,analyzed,verified,contacted,proposal_sent,won,lost,disqualified',
+            'status'           => 'nullable|string|in:new,analyzed,verified,contacted,proposal_sent,won,lost,disqualified',
+            'crm_label'        => 'nullable|string|in:' . implode(',', Lead::CRM_LABELS),
+            'remark'           => 'nullable|string|max:2000',
+            'duration_seconds' => 'nullable|integer|min:0|max:86400',
+            'direction'        => 'nullable|string|in:outbound,inbound',
         ]);
 
-        $lead->update(['status' => $validated['status']]);
-        if ($validated['status'] === 'disqualified') {
-            LeadOptOut::blockLead($lead, 'Marked Do Not Contact (disqualified)', $request->ip());
+        if (empty($validated['status']) && empty($validated['crm_label'])) {
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'Please provide a status or label.',
+            ], 422);
+        }
+
+        $newLabel = $validated['crm_label'] ?? Lead::labelForStatus($validated['status']);
+        $newStatus = $validated['status'] ?? Lead::statusForLabel($newLabel);
+
+        $updates = ['status' => $newStatus];
+        if (Schema::hasColumn('leads', 'crm_label')) {
+            $updates['crm_label'] = $newLabel;
+        }
+        if (isset($validated['remark']) && Schema::hasColumn('leads', 'last_remark')) {
+            $remark = trim($validated['remark']);
+            if ($remark !== '') {
+                $updates['last_remark'] = $remark;
+            }
+        }
+        $lead->update($updates);
+
+        // Record remark / status change in call log history so details are never lost
+        if (!empty($validated['remark']) && Schema::hasTable('lead_call_logs')) {
+            LeadCallLog::create([
+                'lead_id'          => $lead->id,
+                'user_id'          => $request->user()?->id,
+                'direction'        => $validated['direction'] ?? 'outbound',
+                'label'            => $newLabel,
+                'started_at'       => now(),
+                'duration_seconds' => (int) ($validated['duration_seconds'] ?? 0),
+                'remark'           => trim($validated['remark']),
+            ]);
+        }
+
+        if ($newStatus === 'disqualified') {
+            LeadOptOut::blockLead($lead, trim($validated['remark'] ?? 'Marked Do Not Contact (details preserved)'), $request->ip());
         }
 
         return response()->json([
             'status'  => 'success',
-            'message' => 'Lead status updated to ' . ucfirst(str_replace('_', ' ', $validated['status'])) . '.',
-            'data'    => ['status' => $lead->status],
+            'message' => 'Lead updated to ' . ucfirst(str_replace('_', ' ', $newLabel)) . '.',
+            'data'    => [
+                'status'    => $lead->status,
+                'crm_label' => $newLabel,
+            ],
         ]);
+    }
+
+    /**
+     * Mark a lead as viewed (first-time unseen leads become viewed_not_called)
+     */
+    public function markViewed(Request $request, int $id): JsonResponse
+    {
+        $lead = Lead::findOrFail($id);
+        $this->authorizeLeadView($request, $lead);
+
+        if (Schema::hasColumn('leads', 'viewed_at')) {
+            $updates = [];
+            if (!$lead->viewed_at) {
+                $updates['viewed_at'] = now();
+            }
+            if (Schema::hasColumn('leads', 'crm_label') && (empty($lead->crm_label) || $lead->crm_label === 'new_unseen') && $lead->status === 'new') {
+                $updates['crm_label'] = 'viewed_not_called';
+            }
+            if (!empty($updates)) {
+                $lead->update($updates);
+            }
+        }
+
+        return response()->json([
+            'status' => 'success',
+            'data'   => [
+                'crm_label' => ($lead->crm_label ?? null) ?: Lead::labelForStatus($lead->status ?? 'new'),
+                'viewed_at' => $lead->viewed_at?->toIso8601String(),
+            ],
+        ]);
+    }
+
+    /**
+     * Store a call log with duration, outcome label, callback time, and remark note.
+     */
+    public function storeCallLog(Request $request, int $id): JsonResponse
+    {
+        $lead = Lead::findOrFail($id);
+        $this->authorizeLeadView($request, $lead);
+
+        $validated = $request->validate([
+            'direction'        => 'nullable|string|in:outbound,inbound',
+            'label'            => 'required|string|in:' . implode(',', Lead::CRM_LABELS),
+            'duration_seconds' => 'nullable|integer|min:0|max:86400',
+            'started_at'       => 'nullable|date',
+            'remark'           => 'nullable|string|max:2000',
+            'next_callback_at' => 'nullable|date',
+        ]);
+
+        $startedAt = !empty($validated['started_at']) ? Carbon::parse($validated['started_at']) : now();
+        $duration = (int) ($validated['duration_seconds'] ?? 0);
+        $label = $validated['label'];
+        $remark = trim($validated['remark'] ?? '');
+        $nextCallback = !empty($validated['next_callback_at']) ? Carbon::parse($validated['next_callback_at']) : null;
+
+        $log = null;
+        if (Schema::hasTable('lead_call_logs')) {
+            $log = LeadCallLog::create([
+                'lead_id'          => $lead->id,
+                'user_id'          => $request->user()?->id,
+                'direction'        => $validated['direction'] ?? 'outbound',
+                'label'            => $label,
+                'started_at'       => $startedAt,
+                'duration_seconds' => $duration,
+                'remark'           => $remark !== '' ? $remark : null,
+                'next_callback_at' => $nextCallback,
+            ]);
+        }
+
+        $newStatus = Lead::statusForLabel($label);
+        $updates = ['status' => $newStatus];
+        if (Schema::hasColumn('leads', 'crm_label')) {
+            $updates['crm_label'] = $label;
+            $updates['viewed_at'] = $lead->viewed_at ?: now();
+            $updates['last_called_at'] = $startedAt;
+            $updates['last_call_duration_sec'] = $duration;
+            $updates['call_count'] = ((int) ($lead->call_count ?? 0)) + 1;
+            if ($remark !== '') {
+                $updates['last_remark'] = $remark;
+            }
+        }
+        $lead->update($updates);
+
+        if ($label === 'dnc') {
+            LeadOptOut::blockLead($lead, $remark !== '' ? $remark : 'Marked DNC via call wrap-up (details preserved)', $request->ip());
+        }
+
+        return response()->json([
+            'status'  => 'success',
+            'message' => 'Call log saved & lead labeled as ' . ucfirst(str_replace('_', ' ', $label)) . '.',
+            'data'    => [
+                'log'  => $log,
+                'lead' => [
+                    'status'                 => $lead->status,
+                    'crm_label'              => $lead->crm_label ?? $label,
+                    'call_count'             => (int) ($lead->call_count ?? 1),
+                    'last_call_duration_sec' => $duration,
+                    'last_called_at'         => $startedAt->toIso8601String(),
+                    'last_remark'            => $lead->last_remark ?? $remark,
+                ],
+            ],
+        ], 201);
     }
 
     /**
@@ -625,6 +819,11 @@ class LeadController extends Controller
      */
     public function callerDirectory(Request $request): JsonResponse
     {
+        $selectCols = ['id', 'business_name', 'category', 'status', 'primary_phone', 'assigned_user_id'];
+        if (Schema::hasColumn('leads', 'crm_label')) {
+            $selectCols = array_merge($selectCols, ['crm_label', 'call_count', 'last_remark']);
+        }
+
         $leads = Lead::active()
             ->with(['assignedUser:id,name', 'contacts:id,lead_id,type,value,normalized_value'])
             ->where(function ($q) {
@@ -633,7 +832,7 @@ class LeadController extends Controller
             })
             ->latest('id')
             ->limit(2000)
-            ->get(['id', 'business_name', 'category', 'status', 'primary_phone', 'assigned_user_id']);
+            ->get($selectCols);
 
         $entries = [];
         foreach ($leads as $lead) {
@@ -656,6 +855,9 @@ class LeadController extends Controller
                     'business_name' => $lead->business_name,
                     'category'      => $lead->category ?? '',
                     'status'        => $lead->status ?? 'new',
+                    'crm_label'     => ($lead->crm_label ?? null) ?: Lead::labelForStatus($lead->status ?? 'new'),
+                    'call_count'    => (int) ($lead->call_count ?? 0),
+                    'last_remark'   => $lead->last_remark ?? '',
                     'phone'         => $rawPhone,
                     'assigned_name' => $lead->assignedUser?->name ?? '',
                 ];
@@ -711,6 +913,9 @@ class LeadController extends Controller
                 'business_name' => $lead->business_name,
                 'category'      => $lead->category ?? '',
                 'status'        => $lead->status ?? 'new',
+                'crm_label'     => ($lead->crm_label ?? null) ?: Lead::labelForStatus($lead->status ?? 'new'),
+                'call_count'    => (int) ($lead->call_count ?? 0),
+                'last_remark'   => $lead->last_remark ?? '',
                 'phone'         => $lead->primary_phone ?? $raw,
                 'assigned_name' => $lead->assignedUser?->name ?? '',
             ],

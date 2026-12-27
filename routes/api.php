@@ -32,6 +32,32 @@ Route::prefix('v1')->group(function () {
         ]);
     });
 
+    // Public Latest Android Release Check (used by In-App Auto-Updater)
+    Route::get('/app/latest', function () {
+        $release = \App\Models\AppRelease::latestActive('android');
+        if (!$release || !$release->fileExists()) {
+            return response()->json([
+                'status' => 'success',
+                'data'   => null,
+            ]);
+        }
+
+        return response()->json([
+            'status' => 'success',
+            'data'   => [
+                'platform'        => $release->platform,
+                'version_name'    => $release->version_name,
+                'version_code'    => (int) $release->version_code,
+                'file_size'       => (int) $release->file_size,
+                'formatted_size'  => $release->formatted_size,
+                'release_notes'   => $release->release_notes ?? '',
+                'sha256_checksum' => $release->sha256_checksum,
+                'download_url'    => route('app.download'),
+                'released_at'     => $release->created_at?->toIso8601String(),
+            ],
+        ]);
+    });
+
     // Public Authentication Endpoint (throttled)
     Route::post('/auth/token', [AuthController::class, 'token'])
         ->middleware('throttle:10,1');
@@ -68,6 +94,8 @@ Route::prefix('v1')->group(function () {
             Route::get('/', [LeadController::class, 'index']);
             Route::get('/{id}', [LeadController::class, 'show']);
             Route::patch('/{id}/status', [LeadController::class, 'updateStatus']);
+            Route::post('/{id}/mark-viewed', [LeadController::class, 'markViewed']);
+            Route::post('/{id}/call-logs', [LeadController::class, 'storeCallLog']);
             Route::delete('/{id}', [LeadController::class, 'destroy']);
 
             Route::post('/{id}/analyze', [LeadController::class, 'analyze']);
