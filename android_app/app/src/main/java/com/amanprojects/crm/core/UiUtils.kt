@@ -44,11 +44,14 @@ object UiUtils {
      * Directly places a phone call from inside the app using ACTION_CALL when CALL_PHONE
      * permission is granted; gracefully requests permission or falls back to ACTION_DIAL.
      */
-    fun dial(context: Context, phone: String?) {
+    fun dial(context: Context, phone: String?, leadId: Int = 0, businessName: String = "") {
         val clean = phone?.trim().orEmpty()
         if (clean.isEmpty()) {
             Toast.makeText(context, "Phone number not available", Toast.LENGTH_SHORT).show()
             return
+        }
+        if (leadId > 0) {
+            CallSessionTracker.startCall(context, leadId, businessName.ifBlank { "Lead #$leadId" }, clean, "outbound")
         }
         val telUri = Uri.parse("tel:${clean.replace(" ", "")}")
         if (com.amanprojects.crm.BuildConfig.HAS_ADVANCED_TELEPHONY) {

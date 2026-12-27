@@ -10,6 +10,7 @@ data class LeadSummary(
     val businessName: String,
     val category: String,
     val status: String,
+    val crmLabel: String,
     val phone: String,
     val email: String,
     val website: String,
@@ -23,7 +24,12 @@ data class LeadSummary(
     val assignedName: String,
     val nextCallLabel: String,
     val nextCallOverdue: Boolean,
-    val proposalsCount: Int
+    val proposalsCount: Int,
+    val callCount: Int,
+    val lastCalledLabel: String,
+    val lastCallDurationSec: Int?,
+    val lastRemark: String,
+    val viewedAt: String
 ) {
     companion object {
         fun fromJson(o: JSONObject): LeadSummary {
@@ -33,11 +39,13 @@ data class LeadSummary(
                 o.optInt("overall_score")
             }
             val proposalsArr = o.optJSONArray("proposals")
+            val rawStatus = o.optString("status", "new")
             return LeadSummary(
                 id = o.optInt("id"),
                 businessName = o.optString("business_name", "Unnamed Lead"),
                 category = o.optString("category", "").takeIf { it != "null" } ?: "",
-                status = o.optString("status", "new"),
+                status = rawStatus,
+                crmLabel = o.optString("crm_label", "").takeIf { it != "null" && it.isNotBlank() } ?: "",
                 phone = o.optString("primary_phone", "").takeIf { it != "null" } ?: "",
                 email = o.optString("primary_email", "").takeIf { it != "null" } ?: "",
                 website = o.optString("website", "").takeIf { it != "null" } ?: "",
@@ -51,7 +59,12 @@ data class LeadSummary(
                 assignedName = o.optString("assigned_name", "").takeIf { it != "null" } ?: "",
                 nextCallLabel = o.optString("next_call_label", "").takeIf { it != "null" } ?: "",
                 nextCallOverdue = o.optBoolean("next_call_overdue", false),
-                proposalsCount = proposalsArr?.length() ?: 0
+                proposalsCount = proposalsArr?.length() ?: 0,
+                callCount = o.optInt("call_count", 0),
+                lastCalledLabel = o.optString("last_called_label", "").takeIf { it != "null" } ?: "",
+                lastCallDurationSec = if (o.isNull("last_call_duration_sec")) null else o.optInt("last_call_duration_sec"),
+                lastRemark = o.optString("last_remark", "").takeIf { it != "null" } ?: "",
+                viewedAt = o.optString("viewed_at", "").takeIf { it != "null" } ?: ""
             )
         }
     }

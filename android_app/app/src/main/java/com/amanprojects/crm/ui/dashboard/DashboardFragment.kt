@@ -397,7 +397,7 @@ class DashboardFragment : Fragment() {
                 isAllCaps = false
                 setBackgroundColor(ContextCompat.getColor(ctx, R.color.brand_primary_soft))
                 setTextColor(ContextCompat.getColor(ctx, R.color.brand_primary))
-                setOnClickListener { UiUtils.dial(ctx, phone) }
+                setOnClickListener { UiUtils.dial(ctx, phone, leadId, s.optString("business_name")) }
             }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = 6 })
             row.addView(MaterialButton(ctx, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
                 text = "WhatsApp"

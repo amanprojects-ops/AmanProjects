@@ -6,4 +6,8 @@
     <string name="nav_calls">Calls</string>
     <string name="nav_contacts">Inquiries</string>
     <string name="nav_more">More</string>
+    <string name="shortcut_leads_short">Leads</string>
+    <string name="shortcut_leads_long">Open Leads Manager</string>
+    <string name="shortcut_calls_short">Reminders</string>
+    <string name="shortcut_calls_long">Open Call Reminders</string>
 </resources>

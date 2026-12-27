@@ -70,19 +70,22 @@ object CallerIdNotifier {
             openIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
+        val labelMeta = com.amanprojects.crm.core.LeadLabelHelper.metaFor(match.crmLabel, match.status)
         val tag = if (isSms) "SMS" else "CALL"
         val details = buildString {
             append(rawNumber.ifBlank { match.phone })
             if (match.category.isNotBlank()) append(" · ${match.category}")
-            append(" · ${UiUtils.prettyLabel(match.status)}")
+            append(" · ${labelMeta.badgeText}")
+            if (match.callCount > 0) append(" (${match.callCount} calls)")
             if (match.assignedName.isNotBlank()) append("\nOwner: ${match.assignedName}")
+            if (match.lastRemark.isNotBlank()) append("\nNote: ${match.lastRemark.take(110)}")
             if (preview.isNotBlank()) append("\n\"${preview.take(90)}\"")
         }
 
         val notif = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_phone)
             .setContentTitle("$tag: ${match.businessName}")
-            .setContentText("${rawNumber.ifBlank { match.phone }} · ${UiUtils.prettyLabel(match.status)}")
+            .setContentText("${rawNumber.ifBlank { match.phone }} · ${labelMeta.badgeText}")
             .setStyle(NotificationCompat.BigTextStyle().bigText(details))
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_CALL)
@@ -109,10 +112,13 @@ object CallerIdNotifier {
                 if (isSms) "INCOMING CLIENT SMS" else "INCOMING CLIENT CALL"
             view.findViewById<TextView>(R.id.tvCallerBusiness).text = match.businessName
             view.findViewById<TextView>(R.id.tvCallerPhone).text = rawNumber.ifBlank { match.phone }
+            val labelMeta = com.amanprojects.crm.core.LeadLabelHelper.metaFor(match.crmLabel, match.status)
             view.findViewById<TextView>(R.id.tvCallerMeta).text = listOfNotNull(
                 match.category.takeIf { it.isNotBlank() },
-                UiUtils.prettyLabel(match.status),
-                match.assignedName.takeIf { it.isNotBlank() }?.let { "Owner: $it" }
+                labelMeta.badgeText,
+                match.callCount.takeIf { it > 0 }?.let { "$it calls" },
+                match.assignedName.takeIf { it.isNotBlank() }?.let { "Owner: $it" },
+                match.lastRemark.takeIf { it.isNotBlank() }?.let { "Note: ${it.take(80)}" }
             ).joinToString(" · ")
 
             view.findViewById<TextView>(R.id.btnCallerClose).setOnClickListener {

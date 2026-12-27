@@ -63,6 +63,7 @@ class SplashActivity : AppCompatActivity() {
     private fun goMain() {
         startActivity(Intent(this, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+            intent?.getStringExtra("open_tab")?.let { putExtra("open_tab", it) }
         })
         finish()
     }

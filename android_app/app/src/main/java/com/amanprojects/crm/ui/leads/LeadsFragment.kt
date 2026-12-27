@@ -51,18 +51,26 @@ class LeadsFragment : Fragment() {
 
     private val filterOptions = listOf(
         "all" to "Active Leads",
+        "all_incl_closed" to "All (incl. Closed)",
+        "label_new_unseen" to "★ First Time",
+        "label_viewed" to "👁 Seen · No Call",
+        "label_called" to "📞 Baat Hui",
+        "label_callback" to "⏰ Time Diya",
+        "label_on_hold" to "⏸ On Hold",
+        "label_no_answer" to "📵 No Answer",
+        "label_interested" to "👍 Interested",
         "hot_opportunity" to "Hot (No Web)",
         "in_mobile" to "IN Mobile",
-        "no_mobile" to "No Mobile",
-        "no_email" to "No Email",
-        "no_website" to "No Website",
-        "audited" to "Audited",
-        "not_audited" to "Not Audited",
         "won" to "✓ Work Done",
         "lost" to "✕ Not Interested",
-        "do_not_contact" to "⛔ DNC / Blocked",
-        "closed_dnc" to "All Closed / DNC"
+        "do_not_contact" to "⛔ DNC / Blocked"
     )
+
+    fun refreshFromWrapUp() {
+        if (isAdded && _binding != null) {
+            loadLeads(reset = true, fromSwipe = true)
+        }
+    }
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         _binding = FragmentLeadsBinding.inflate(inflater, container, false)
@@ -236,6 +244,7 @@ class LeadsFragment : Fragment() {
     private inner class LeadsAdapter : RecyclerView.Adapter<LeadsAdapter.VH>() {
 
         inner class VH(v: View) : RecyclerView.ViewHolder(v) {
+            val leadCard: com.google.android.material.card.MaterialCardView = v.findViewById(R.id.leadCard)
             val cbSelect: CheckBox = v.findViewById(R.id.cbSelect)
             val headerRow: LinearLayout = v.findViewById(R.id.headerRow)
             val tvName: TextView = v.findViewById(R.id.tvBusinessName)
@@ -244,6 +253,8 @@ class LeadsFragment : Fragment() {
             val tvBadgePhone: TextView = v.findViewById(R.id.tvBadgePhone)
             val tvBadgeWebsite: TextView = v.findViewById(R.id.tvBadgeWebsite)
             val tvBadgeScore: TextView = v.findViewById(R.id.tvBadgeScore)
+            val tvCallStatsPill: TextView = v.findViewById(R.id.tvCallStatsPill)
+            val tvLastRemark: TextView = v.findViewById(R.id.tvLastRemark)
             val tvNextCall: TextView = v.findViewById(R.id.tvNextCallPill)
             val expand: LinearLayout = v.findViewById(R.id.expandContainer)
             val tvPhone: TextView = v.findViewById(R.id.tvPhone)
@@ -282,20 +293,38 @@ class LeadsFragment : Fragment() {
                 "★ ${lead.rating} (${lead.reviewCount})"
             ).joinToString(" · ")
 
-            h.tvStatus.text = when (lead.status.lowercase()) {
-                "won" -> "✓ Work Done"
-                "lost" -> "✕ Not Interested"
-                "disqualified" -> "⛔ DNC"
-                else -> UiUtils.prettyLabel(lead.status)
-            }
-            h.tvStatus.setTextColor(UiUtils.statusColor(ctx, lead.status))
+            val labelMeta = com.amanprojects.crm.core.LeadLabelHelper.metaFor(lead.crmLabel, lead.status)
+            h.leadCard.strokeColor = labelMeta.strokeColor
+            h.tvStatus.text = labelMeta.badgeText
+            h.tvStatus.setTextColor(labelMeta.textColor)
+            h.tvStatus.backgroundTintList = android.content.res.ColorStateList.valueOf(labelMeta.softBgColor)
 
-            // Prominent effort-saving warning on closed / DNC leads
-            val closedWarning = when (lead.status.lowercase()) {
-                "disqualified" -> "⛔ DO NOT CONTACT — Skip this client"
-                "lost" -> "✕ NOT INTERESTED — Closed (No follow-up)"
-                "won" -> "✓ WORK DONE — Already converted"
+            // Prominent effort-saving warning on closed / DNC leads (details always preserved!)
+            val closedWarning = when (labelMeta.code) {
+                "dnc" -> "⛔ DO NOT CONTACT — Details preserved"
+                "not_interested" -> "✕ NOT INTERESTED — Details preserved"
+                "work_done" -> "✓ WORK DONE — Already converted"
                 else -> null
+            }
+
+            if (lead.callCount > 0 || lead.lastCalledLabel.isNotBlank()) {
+                h.tvCallStatsPill.visibility = View.VISIBLE
+                val parts = mutableListOf<String>()
+                if (lead.callCount > 0) parts.add("📞 ${lead.callCount} ${if (lead.callCount == 1) "call" else "calls"}")
+                if (lead.lastCallDurationSec != null && lead.lastCallDurationSec > 0) {
+                    parts.add(com.amanprojects.crm.core.LeadLabelHelper.formatDuration(lead.lastCallDurationSec))
+                }
+                if (lead.lastCalledLabel.isNotBlank()) parts.add(lead.lastCalledLabel)
+                h.tvCallStatsPill.text = parts.joinToString(" · ")
+            } else {
+                h.tvCallStatsPill.visibility = View.GONE
+            }
+
+            if (lead.lastRemark.isNotBlank()) {
+                h.tvLastRemark.visibility = View.VISIBLE
+                h.tvLastRemark.text = "📝 ${lead.lastRemark}"
+            } else {
+                h.tvLastRemark.visibility = View.GONE
             }
 
             h.tvBadgePhone.text = when {
@@ -350,9 +379,20 @@ class LeadsFragment : Fragment() {
             h.tvAddress.text = "Address: ${lead.address.ifBlank { "N/A" }}"
             h.tvAssigned.text = "Owner: ${lead.assignedName.ifBlank { "Unassigned" }}"
 
-            h.btnCall.setOnClickListener { UiUtils.dial(ctx, lead.phone) }
+            h.btnCall.setOnClickListener { UiUtils.dial(ctx, lead.phone, lead.id, lead.businessName) }
             h.btnWA.setOnClickListener { UiUtils.openWhatsApp(ctx, lead.whatsappUrl, lead.phone) }
-            h.btnMark.setOnClickListener { showQuickMarkDialog(ctx, lead) }
+            h.btnMark.setOnClickListener {
+                com.amanprojects.crm.core.CallWrapUpDialog.show(
+                    context = ctx,
+                    leadId = lead.id,
+                    businessName = lead.businessName,
+                    phone = lead.phone,
+                    currentLabel = lead.crmLabel.ifBlank { null },
+                    isPostCall = false
+                ) {
+                    loadLeads(reset = true)
+                }
+            }
             h.btnSchedule.setOnClickListener {
                 CallScheduleDialogHelper.showCreate(ctx, lead.id, lead.businessName) {
                     loadLeads(reset = true)

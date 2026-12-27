@@ -33,6 +33,7 @@ object AppConfig {
     const val API_ROLES = "/roles"
     const val API_TOKENS = "/api-tokens"
     const val API_CONTENT_SUMMARY = "/content/summary"
+    const val API_APP_LATEST = "/app/latest"
 
     private fun normalizedBase(): String {
         var cleaned = STATIC_BASE_URL.trim().trimEnd('/')

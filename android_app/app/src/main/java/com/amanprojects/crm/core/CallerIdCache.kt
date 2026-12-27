@@ -12,7 +12,10 @@ data class CallerMatch(
     val category: String,
     val status: String,
     val phone: String,
-    val assignedName: String
+    val assignedName: String,
+    val crmLabel: String = "",
+    val callCount: Int = 0,
+    val lastRemark: String = ""
 )
 
 /**
@@ -48,7 +51,10 @@ object CallerIdCache {
                 category = o.optString("category", ""),
                 status = o.optString("status", "new"),
                 phone = o.optString("phone", rawPhone.orEmpty()),
-                assignedName = o.optString("assigned_name", "")
+                assignedName = o.optString("assigned_name", ""),
+                crmLabel = o.optString("crm_label", "").takeIf { it != "null" } ?: "",
+                callCount = o.optInt("call_count", 0),
+                lastRemark = o.optString("last_remark", "").takeIf { it != "null" } ?: ""
             )
         } catch (_: Exception) {
             null
@@ -86,7 +92,10 @@ object CallerIdCache {
                 category = o.optString("category", ""),
                 status = o.optString("status", "new"),
                 phone = o.optString("phone", rawPhone.orEmpty()),
-                assignedName = o.optString("assigned_name", "")
+                assignedName = o.optString("assigned_name", ""),
+                crmLabel = o.optString("crm_label", "").takeIf { it != "null" } ?: "",
+                callCount = o.optInt("call_count", 0),
+                lastRemark = o.optString("last_remark", "").takeIf { it != "null" } ?: ""
             )
             saveSingle(context, key, o)
             callback(match)

@@ -183,7 +183,7 @@ class CallsFragment : Fragment() {
                 h.tvNotes.visibility = View.GONE
             }
 
-            h.btnCall.setOnClickListener { UiUtils.dial(ctx, item.phone) }
+            h.btnCall.setOnClickListener { UiUtils.dial(ctx, item.phone, item.leadId, item.businessName) }
             h.btnWA.setOnClickListener { UiUtils.openWhatsApp(ctx, item.whatsappUrl, item.phone) }
             h.btnDone.isEnabled = item.status != "completed"
             h.btnDone.setOnClickListener { markCompleted(item) }

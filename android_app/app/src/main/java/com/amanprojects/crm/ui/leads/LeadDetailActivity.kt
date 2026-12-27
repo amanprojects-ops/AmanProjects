@@ -62,8 +62,42 @@ class LeadDetailActivity : AppCompatActivity() {
             val name = currentLead?.optString("business_name") ?: "Lead #$leadId"
             CallScheduleDialogHelper.showCreate(this, leadId, name) { loadLead() }
         }
+        binding.btnLogCall.setOnClickListener {
+            val d = currentLead ?: return@setOnClickListener
+            val name = d.optString("business_name", "Lead #$leadId")
+            val phone = d.optString("primary_phone", "").takeIf { it != "null" } ?: ""
+            val label = d.optString("crm_label", "").takeIf { it != "null" && it.isNotBlank() }
+            com.amanprojects.crm.core.CallWrapUpDialog.show(
+                context = this,
+                leadId = leadId,
+                businessName = name,
+                phone = phone,
+                currentLabel = label,
+                isPostCall = false
+            ) { loadLead() }
+        }
+
+        // Mark first-time unseen leads as "viewed_not_called" when opened
+        ApiClient.post(this, "${AppConfig.API_LEADS}/$leadId/mark-viewed") { /* silent */ }
 
         loadLead()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        val pendingCall = com.amanprojects.crm.core.CallSessionTracker.consumeIfReady(this)
+        if (pendingCall != null) {
+            val durationSec = ((System.currentTimeMillis() - pendingCall.startedAtMs) / 1000L).toInt().coerceAtLeast(0)
+            com.amanprojects.crm.core.CallWrapUpDialog.show(
+                context = this,
+                leadId = pendingCall.leadId,
+                businessName = pendingCall.businessName,
+                phone = pendingCall.phone,
+                initialDurationSec = durationSec,
+                direction = pendingCall.direction,
+                isPostCall = true
+            ) { loadLead() }
+        }
     }
 
     private fun loadLead() {
@@ -88,21 +122,36 @@ class LeadDetailActivity : AppCompatActivity() {
         val mapsUrl = d.optString("maps_url", "")
         val waUrl = d.optString("whatsapp_url", "")
         val status = d.optString("status", "new")
+        val crmLabel = d.optString("crm_label", "").takeIf { it != "null" && it.isNotBlank() }
+        val labelMeta = com.amanprojects.crm.core.LeadLabelHelper.metaFor(crmLabel, status)
+        val callCount = d.optInt("call_count", 0)
+        val lastDur = if (d.isNull("last_call_duration_sec")) null else d.optInt("last_call_duration_sec")
+        val lastCalled = d.optString("last_called_label", "").takeIf { it != "null" } ?: ""
+        val lastRemark = d.optString("last_remark", "").takeIf { it != "null" } ?: ""
 
         binding.tvHeaderTitle.text = name
         binding.tvName.text = name
         binding.tvMeta.text = "${d.optString("category", "Business").takeIf { it != "null" && it.isNotBlank() } ?: "Business"} · ★ ${d.optDouble("rating", 0.0)} (${d.optInt("review_count", 0)} reviews)"
         binding.tvAddress.text = d.optString("address", "Address not provided").takeIf { it != "null" } ?: "Address not provided"
 
-        binding.btnChangeStatus.text = statusDisplayLabel(status)
+        binding.btnChangeStatus.text = labelMeta.badgeText
+        binding.btnChangeStatus.setTextColor(labelMeta.textColor)
         binding.tvContactLines.text = buildString {
             append("Phone: ${phone.ifBlank { "N/A" }}\n")
             append("Email: ${email.ifBlank { "N/A" }}\n")
             append("Website: ${website.ifBlank { "None (Hot Opportunity!)" }}\n")
             append("Assigned: ${d.optString("assigned_name", "Unassigned").takeIf { it != "null" && it.isNotBlank() } ?: "Unassigned"}")
+            if (callCount > 0 || lastCalled.isNotBlank()) {
+                append("\nCalls: $callCount")
+                if (lastDur != null && lastDur > 0) append(" · Last: ${com.amanprojects.crm.core.LeadLabelHelper.formatDuration(lastDur)}")
+                if (lastCalled.isNotBlank()) append(" ($lastCalled)")
+            }
+            if (lastRemark.isNotBlank()) {
+                append("\nLast Note: $lastRemark")
+            }
         }
 
-        binding.btnCall.setOnClickListener { UiUtils.dial(this, phone) }
+        binding.btnCall.setOnClickListener { UiUtils.dial(this, phone, leadId, name) }
         binding.btnWhatsApp.setOnClickListener { UiUtils.openWhatsApp(this, waUrl, phone) }
         binding.btnMaps.setOnClickListener { UiUtils.openUrl(this, mapsUrl) }
         binding.btnEmail.setOnClickListener { UiUtils.sendEmail(this, email, "Digital Growth Proposal for $name") }
@@ -110,6 +159,7 @@ class LeadDetailActivity : AppCompatActivity() {
 
         bindAudit(d.optJSONObject("latest_analysis") ?: d.optJSONArray("opportunity_analyses")?.optJSONObject(0))
         bindProposals(d.optJSONArray("proposals") ?: JSONArray())
+        bindCallLogs(d.optJSONArray("call_logs") ?: JSONArray())
         bindCalls(d.optJSONArray("call_schedules") ?: JSONArray())
     }
 
@@ -231,25 +281,67 @@ class LeadDetailActivity : AppCompatActivity() {
         }
     }
 
-    private fun showStatusPicker() {
-        val labels = statuses.map { statusDisplayLabel(it) }.toTypedArray()
-        val dialog = AlertDialog.Builder(this)
-            .setTitle("Update Lead Status")
-            .setItems(labels) { _, which ->
-                val picked = statuses[which]
-                val body = JSONObject().put("status", picked)
-                ApiClient.patch(this, "${AppConfig.API_LEADS}/$leadId/status", body) { res ->
-                    if (res.ok) {
-                        val extra = if (picked == "disqualified") "\n\nThis lead is moved to DNC & permanently blocked from re-sync." else ""
-                        SweetDialog.success(this, "Updated", res.message + extra) { loadLead() }
-                    } else {
-                        SweetDialog.error(this, "Error", res.message)
-                    }
-                }
+    private fun bindCallLogs(arr: JSONArray) {
+        binding.callLogsContainer.removeAllViews()
+        if (arr.length() == 0) {
+            binding.callLogsContainer.addView(TextView(this).apply {
+                text = "No calls or remark notes logged yet. Tap '+ Log / Note' or call this lead."
+                textSize = 12f
+                setTextColor(ContextCompat.getColor(this@LeadDetailActivity, R.color.text_muted))
+            })
+            return
+        }
+        for (i in 0 until arr.length()) {
+            val log = arr.optJSONObject(i) ?: continue
+            val meta = com.amanprojects.crm.core.LeadLabelHelper.metaFor(log.optString("label"))
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setBackgroundResource(R.drawable.bg_input_box)
+                val pad = UiUtils.dpToPx(this@LeadDetailActivity, 10)
+                setPadding(pad, pad, pad, pad)
             }
-            .create()
-        dialog.show()
-        UiUtils.applyResponsiveDialogWidth(dialog, maxWidthDp = 420, widthFraction = 0.90f)
+            val dir = if (log.optString("direction") == "inbound") "↙ Incoming" else "↗ Outgoing"
+            val dur = log.optString("duration_formatted", com.amanprojects.crm.core.LeadLabelHelper.formatDuration(log.optInt("duration_seconds", 0)))
+            row.addView(TextView(this).apply {
+                text = "${meta.badgeText} · $dir ($dur)"
+                textSize = 12f
+                setTypeface(null, android.graphics.Typeface.BOLD)
+                setTextColor(meta.textColor)
+            })
+            row.addView(TextView(this).apply {
+                text = "${log.optString("started_at_label")} · by ${log.optString("user_name", "Team")}"
+                textSize = 11f
+                setTextColor(ContextCompat.getColor(this@LeadDetailActivity, R.color.text_muted))
+            })
+            val remark = log.optString("remark", "").takeIf { it != "null" } ?: ""
+            if (remark.isNotBlank()) {
+                row.addView(TextView(this).apply {
+                    text = "📝 $remark"
+                    textSize = 12.5f
+                    setTextColor(ContextCompat.getColor(this@LeadDetailActivity, R.color.text_primary))
+                    setPadding(0, UiUtils.dpToPx(this@LeadDetailActivity, 4), 0, 0)
+                })
+            }
+            val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                bottomMargin = UiUtils.dpToPx(this@LeadDetailActivity, 8)
+            }
+            binding.callLogsContainer.addView(row, lp)
+        }
+    }
+
+    private fun showStatusPicker() {
+        val d = currentLead ?: return
+        val name = d.optString("business_name", "Lead #$leadId")
+        val phone = d.optString("primary_phone", "").takeIf { it != "null" } ?: ""
+        val label = d.optString("crm_label", "").takeIf { it != "null" && it.isNotBlank() }
+        com.amanprojects.crm.core.CallWrapUpDialog.show(
+            context = this,
+            leadId = leadId,
+            businessName = name,
+            phone = phone,
+            currentLabel = label,
+            isPostCall = false
+        ) { loadLead() }
     }
 
     private fun runDigitalAudit() {

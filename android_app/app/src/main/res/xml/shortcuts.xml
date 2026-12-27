@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_leads"
+        android:shortcutId="shortcut_leads"
+        android:shortcutLongLabel="@string/shortcut_leads_long"
+        android:shortcutShortLabel="@string/shortcut_leads_short">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="com.amanprojects.crm.ui.auth.SplashActivity"
+            android:targetPackage="com.amanprojects.crm">
+            <extra
+                android:name="open_tab"
+                android:value="leads" />
+        </intent>
+    </shortcut>
+
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_bell"
+        android:shortcutId="shortcut_calls"
+        android:shortcutLongLabel="@string/shortcut_calls_long"
+        android:shortcutShortLabel="@string/shortcut_calls_short">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="com.amanprojects.crm.ui.auth.SplashActivity"
+            android:targetPackage="com.amanprojects.crm">
+            <extra
+                android:name="open_tab"
+                android:value="calls" />
+        </intent>
+    </shortcut>
+</shortcuts>

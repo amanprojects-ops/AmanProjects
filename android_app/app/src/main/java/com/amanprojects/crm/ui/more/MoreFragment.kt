@@ -199,6 +199,16 @@ class MoreFragment : Fragment() {
             syncCallerDirectory()
         }
 
+        addMenuItem(
+            "Check for App Updates",
+            "Current version: v${BuildConfig.VERSION_NAME} (Build #${BuildConfig.VERSION_CODE}) — updates preserve permissions",
+            R.drawable.ic_check_circle,
+            R.drawable.bg_circle_emerald_soft,
+            R.color.status_success
+        ) {
+            activity?.let { com.amanprojects.crm.core.AppUpdater.checkForUpdate(it, silent = false) }
+        }
+
         binding.btnLogout.setOnClickListener {
             SweetDialog.confirm(
                 requireContext(),

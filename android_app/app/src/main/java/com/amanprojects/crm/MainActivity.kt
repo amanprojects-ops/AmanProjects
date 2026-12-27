@@ -109,8 +109,24 @@ class MainActivity : AppCompatActivity() {
 
         refreshUserProfile()
         CallerIdCache.syncFromServer(this)
+        com.amanprojects.crm.core.AppUpdater.checkForUpdate(this, silent = true)
+
         if (savedInstanceState == null) {
-            openTab(R.id.nav_dashboard)
+            val startTab = when (intent?.getStringExtra("open_tab")) {
+                "leads" -> if (canLeads) R.id.nav_leads else R.id.nav_dashboard
+                "calls" -> if (canCalls) R.id.nav_calls else R.id.nav_dashboard
+                else -> R.id.nav_dashboard
+            }
+            selectNavTab(startTab)
+        }
+    }
+
+    override fun onNewIntent(intent: Intent?) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        when (intent?.getStringExtra("open_tab")) {
+            "leads" -> if (session.hasPermission("leads.view")) selectNavTab(R.id.nav_leads)
+            "calls" -> if (session.hasPermission("calls.view")) selectNavTab(R.id.nav_calls)
         }
     }
 
@@ -118,6 +134,25 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         reminderHandler.removeCallbacks(reminderRunnable)
         reminderHandler.post(reminderRunnable)
+
+        val pendingCall = com.amanprojects.crm.core.CallSessionTracker.consumeIfReady(this)
+        if (pendingCall != null) {
+            val durationSec = ((System.currentTimeMillis() - pendingCall.startedAtMs) / 1000L).toInt().coerceAtLeast(0)
+            com.amanprojects.crm.core.CallWrapUpDialog.show(
+                context = this,
+                leadId = pendingCall.leadId,
+                businessName = pendingCall.businessName,
+                phone = pendingCall.phone,
+                initialDurationSec = durationSec,
+                direction = pendingCall.direction,
+                isPostCall = true
+            ) {
+                val activeFrag = supportFragmentManager.findFragmentById(R.id.fragmentContainer)
+                if (activeFrag is LeadsFragment) {
+                    activeFrag.refreshFromWrapUp()
+                }
+            }
+        }
     }
 
     override fun onPause() {
