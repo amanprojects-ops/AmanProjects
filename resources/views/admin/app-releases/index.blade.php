@@ -123,9 +123,21 @@
                     <div class="mb-3">
                         <label for="apk_file" class="form-label fw-semibold small text-secondary">Signed Release APK File (<code>.apk</code>) <span class="text-danger">*</span></label>
                         <input type="file" name="apk_file" id="apk_file" accept=".apk,application/vnd.android.package-archive" class="form-control @error('apk_file') is-invalid @enderror" required onchange="validateApkSelection(this)">
-                        <div class="d-flex justify-content-between align-items-center mt-1">
-                            <small class="text-muted">Server limit: <strong>{{ $serverLimits['upload_max_filesize'] }}</strong> (POST: {{ $serverLimits['post_max_size'] }})</small>
+                        <div class="d-flex justify-content-between align-items-center mt-1 flex-wrap gap-1">
+                            <small class="text-muted">Chunked upload active (supports up to 100 MB; server single-POST: <strong>{{ $serverLimits['upload_max_filesize'] }}</strong>)</small>
                             <small id="apkFileInfo" class="fw-semibold text-success"></small>
+                        </div>
+                    </div>
+
+                    <div id="apkUploadErrorBox" class="alert alert-danger py-2 px-3 small mb-3" style="display:none; border-radius:10px;"></div>
+
+                    <div id="apkUploadProgressWrap" class="mb-3" style="display:none;">
+                        <div class="d-flex justify-content-between small fw-semibold mb-1">
+                            <span id="apkUploadStatusText" class="text-dark">Preparing upload...</span>
+                            <span id="apkUploadPercent" class="text-success">0%</span>
+                        </div>
+                        <div class="progress" style="height:8px; border-radius:999px;">
+                            <div id="apkUploadProgressBar" class="progress-bar progress-bar-striped progress-bar-animated bg-success" role="progressbar" style="width: 0%;"></div>
                         </div>
                     </div>
 
@@ -283,11 +295,153 @@
         }
     }
 
-    document.getElementById('apkUploadForm')?.addEventListener('submit', function () {
+    function showApkError(msg) {
+        const box = document.getElementById('apkUploadErrorBox');
+        if (!box) {
+            alert(msg);
+            return;
+        }
+        box.textContent = msg;
+        box.style.display = 'block';
+    }
+
+    function hideApkError() {
+        const box = document.getElementById('apkUploadErrorBox');
+        if (box) {
+            box.textContent = '';
+            box.style.display = 'none';
+        }
+    }
+
+    function generateUploadId() {
+        if (window.crypto && window.crypto.randomUUID) {
+            return window.crypto.randomUUID().replace(/-/g, '');
+        }
+        return 'up_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 12);
+    }
+
+    document.getElementById('apkUploadForm')?.addEventListener('submit', async function (e) {
+        e.preventDefault();
+        hideApkError();
+
+        const fileInput = document.getElementById('apk_file');
+        const versionName = (document.getElementById('version_name')?.value || '').trim();
+        const versionCode = (document.getElementById('version_code')?.value || '').trim();
+        const releaseNotes = document.getElementById('release_notes')?.value || '';
+        const setActive = document.getElementById('set_active')?.checked ? '1' : '0';
         const btn = document.getElementById('apkUploadBtn');
+        const progressWrap = document.getElementById('apkUploadProgressWrap');
+        const progressBar = document.getElementById('apkUploadProgressBar');
+        const statusText = document.getElementById('apkUploadStatusText');
+        const percentText = document.getElementById('apkUploadPercent');
+
+        const file = fileInput?.files?.[0];
+        if (!file) {
+            showApkError('Please select a signed .apk file to upload.');
+            return;
+        }
+        if (!file.name.toLowerCase().endsWith('.apk')) {
+            showApkError('Only .apk release files are allowed.');
+            return;
+        }
+        if (!versionName) {
+            showApkError('Please enter a version name (e.g. 1.0.0).');
+            return;
+        }
+        if (!versionCode || Number(versionCode) < 1) {
+            showApkError('Please enter a valid version code (1 or higher).');
+            return;
+        }
+
+        // Upload in 512 KB chunks so even shared hosting with upload_max_filesize=2M succeeds cleanly.
+        const chunkSize = 512 * 1024;
+        const totalChunks = Math.max(1, Math.ceil(file.size / chunkSize));
+        const uploadId = generateUploadId();
+        const chunkUrl = "{{ route('admin.app-releases.chunk') }}";
+        const csrfToken = "{{ csrf_token() }}";
+
         if (btn) {
             btn.disabled = true;
             btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i> Uploading APK...';
+        }
+        if (progressWrap) progressWrap.style.display = 'block';
+        if (progressBar) {
+            progressBar.classList.remove('bg-danger');
+            progressBar.classList.add('bg-success', 'progress-bar-striped', 'progress-bar-animated');
+            progressBar.style.width = '0%';
+        }
+        if (percentText) percentText.textContent = '0%';
+
+        try {
+            for (let i = 0; i < totalChunks; i++) {
+                const start = i * chunkSize;
+                const end = Math.min(file.size, start + chunkSize);
+                const blob = file.slice(start, end);
+
+                if (statusText) {
+                    statusText.textContent = totalChunks > 1
+                        ? `Uploading part ${i + 1} of ${totalChunks}...`
+                        : 'Uploading APK...';
+                }
+
+                const fd = new FormData();
+                fd.append('_token', csrfToken);
+                fd.append('upload_id', uploadId);
+                fd.append('chunk_index', String(i));
+                fd.append('total_chunks', String(totalChunks));
+                fd.append('original_filename', file.name);
+                fd.append('version_name', versionName);
+                fd.append('version_code', versionCode);
+                fd.append('release_notes', releaseNotes);
+                fd.append('set_active', setActive);
+                fd.append('chunk', blob, 'chunk.part');
+
+                const resp = await fetch(chunkUrl, {
+                    method: 'POST',
+                    headers: {
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': csrfToken,
+                    },
+                    credentials: 'same-origin',
+                    body: fd,
+                });
+
+                const rawText = await resp.text();
+                let data = null;
+                try {
+                    data = JSON.parse(rawText);
+                } catch (_) {
+                    throw new Error(`Server returned unexpected response (HTTP ${resp.status}). Please try again.`);
+                }
+
+                if (!resp.ok || !data.success) {
+                    const validationMsg = data.errors
+                        ? Object.values(data.errors).flat().join(' ')
+                        : null;
+                    throw new Error(validationMsg || data.message || `Upload failed (HTTP ${resp.status}).`);
+                }
+
+                const pct = Math.round(((i + 1) / totalChunks) * 100);
+                if (progressBar) progressBar.style.width = pct + '%';
+                if (percentText) percentText.textContent = pct + '%';
+
+                if (data.completed) {
+                    if (statusText) statusText.textContent = 'Upload complete! Refreshing...';
+                    window.location.href = data.redirect || window.location.href;
+                    return;
+                }
+            }
+        } catch (err) {
+            showApkError(err.message || 'APK upload failed. Please try again.');
+            if (statusText) statusText.textContent = 'Upload failed';
+            if (progressBar) {
+                progressBar.classList.remove('bg-success', 'progress-bar-animated');
+                progressBar.classList.add('bg-danger');
+            }
+            if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fa-solid fa-upload me-1"></i> Upload Release APK';
+            }
         }
     });
 </script>
