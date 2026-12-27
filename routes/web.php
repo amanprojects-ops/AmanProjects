@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AppDownloadController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\LlmsController;
@@ -56,6 +57,7 @@ Route::middleware(MaintenanceMiddleware::class)->group(function () {
 Route::get('/login', [LoginController::class, 'showLoginForm'])->name('login')->middleware('guest');
 Route::post('/login', [LoginController::class, 'login'])->middleware('guest');
 Route::post('/logout', [LoginController::class, 'logout'])->name('logout')->middleware('auth');
+Route::get('/download/android-app', [AppDownloadController::class, 'android'])->name('app.download');
 
 // Search Engine Sitemaps & RSS Feed
 Route::get('/sitemap.xml', [SitemapController::class, 'index'])->name('sitemap.index');

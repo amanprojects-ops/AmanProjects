@@ -149,6 +149,12 @@
         @endif
         @if($isAdminRole)
         <div class="nav-item">
+            <a href="{{ route('admin.app-releases.index') }}" class="{{ request()->routeIs('admin.app-releases.*') ? 'active' : '' }}">
+                <span class="nav-icon"><i class="fa-brands fa-android"></i></span>
+                Android App (APK)
+            </a>
+        </div>
+        <div class="nav-item">
             <a href="{{ route('admin.settings.edit') }}" class="{{ request()->routeIs('admin.settings.*') ? 'active' : '' }}">
                 <span class="nav-icon"><i class="fa-solid fa-server"></i></span>
                 System Manager

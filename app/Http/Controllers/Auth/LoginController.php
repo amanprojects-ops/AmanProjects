@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Models\AppRelease;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -12,7 +13,12 @@ class LoginController extends Controller
 {
     public function showLoginForm(): View
     {
-        return view('auth.login');
+        $latestApk = AppRelease::latestActive('android');
+        if ($latestApk && !$latestApk->fileExists()) {
+            $latestApk = null;
+        }
+
+        return view('auth.login', compact('latestApk'));
     }
 
     public function login(Request $request): RedirectResponse

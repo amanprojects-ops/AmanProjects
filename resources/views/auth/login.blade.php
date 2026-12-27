@@ -23,7 +23,9 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            overflow: hidden;
+            overflow-x: hidden;
+            overflow-y: auto;
+            padding: 24px 0;
             position: relative;
         }
 
@@ -184,6 +186,102 @@
         }
         .btn-login:active { transform: translateY(0); }
 
+        /* Android APK download */
+        .apk-divider {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin: 22px 0 16px;
+            color: #475569;
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+        }
+        .apk-divider::before,
+        .apk-divider::after {
+            content: '';
+            flex: 1;
+            height: 1px;
+            background: rgba(148, 163, 184, 0.16);
+        }
+        .btn-apk-download {
+            width: 100%;
+            padding: 12px 16px;
+            background: rgba(16, 185, 129, 0.1);
+            border: 1.5px solid rgba(16, 185, 129, 0.32);
+            border-radius: 12px;
+            color: #6ee7b7;
+            font-size: 14px;
+            font-weight: 600;
+            font-family: 'Space Grotesk', sans-serif;
+            text-decoration: none;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            transition: all 0.2s;
+        }
+        .btn-apk-download:hover {
+            background: rgba(16, 185, 129, 0.18);
+            border-color: rgba(16, 185, 129, 0.58);
+            color: #a7f3d0;
+            transform: translateY(-1px);
+            box-shadow: 0 8px 20px rgba(16, 185, 129, 0.16);
+        }
+        .btn-apk-download .apk-left {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .btn-apk-download .apk-icon {
+            width: 34px;
+            height: 34px;
+            border-radius: 9px;
+            background: rgba(16, 185, 129, 0.2);
+            color: #34d399;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 17px;
+            flex-shrink: 0;
+        }
+        .btn-apk-download .apk-text {
+            display: flex;
+            flex-direction: column;
+            line-height: 1.25;
+            text-align: left;
+        }
+        .btn-apk-download .apk-meta {
+            font-family: 'Inter', sans-serif;
+            font-size: 11.5px;
+            font-weight: 500;
+            color: #94a3b8;
+        }
+        .btn-apk-download .apk-badge {
+            font-family: 'Inter', sans-serif;
+            font-size: 11px;
+            font-weight: 600;
+            padding: 4px 8px;
+            border-radius: 999px;
+            background: rgba(16, 185, 129, 0.2);
+            color: #6ee7b7;
+            white-space: nowrap;
+        }
+        .btn-apk-disabled {
+            width: 100%;
+            padding: 11px 14px;
+            background: rgba(15, 23, 42, 0.45);
+            border: 1px dashed rgba(148, 163, 184, 0.22);
+            border-radius: 12px;
+            color: #64748b;
+            font-size: 12.5px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
         /* Back to site */
         .back-to-site {
             text-align: center; margin-top: 24px;
@@ -270,6 +368,30 @@
                     Sign In
                 </button>
             </form>
+
+            <div class="apk-divider">Mobile App</div>
+            @if(!empty($latestApk))
+                <a href="{{ route('app.download') }}" class="btn-apk-download" download>
+                    <span class="apk-left">
+                        <span class="apk-icon">
+                            <i class="fa-brands fa-android"></i>
+                        </span>
+                        <span class="apk-text">
+                            <span>Download Android App</span>
+                            <span class="apk-meta">Signed Release APK &middot; {{ $latestApk->formatted_size }}</span>
+                        </span>
+                    </span>
+                    <span class="apk-badge">
+                        <i class="fa-solid fa-download" style="font-size:10px; margin-right:3px;"></i>
+                        v{{ $latestApk->version_name }}
+                    </span>
+                </a>
+            @else
+                <div class="btn-apk-disabled">
+                    <i class="fa-brands fa-android"></i>
+                    <span>Android App APK not uploaded yet</span>
+                </div>
+            @endif
 
             <div class="back-to-site">
                 <a href="{{ route('home') }}">
