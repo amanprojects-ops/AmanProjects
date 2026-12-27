@@ -36,21 +36,34 @@ android {
     val keystorePassword = localProps.getProperty("KEYSTORE_PASSWORD")?.trim()
     val keyAliasName = localProps.getProperty("KEY_ALIAS")?.trim()
     val keyAliasPassword = localProps.getProperty("KEY_PASSWORD")?.trim()
-    val hasReleaseSigning = !keystoreFile.isNullOrEmpty() &&
+    val resolvedKeystoreFile = keystoreFile?.takeIf { it.isNotEmpty() }?.let { path ->
+        val candidate = file(path)
+        if (candidate.exists()) candidate else rootProject.file(path)
+    }
+    val hasReleaseSigning = resolvedKeystoreFile != null &&
+        resolvedKeystoreFile.exists() &&
         !keystorePassword.isNullOrEmpty() &&
         !keyAliasName.isNullOrEmpty() &&
-        !keyAliasPassword.isNullOrEmpty() &&
-        file(keystoreFile).exists()
+        !keyAliasPassword.isNullOrEmpty()
 
     signingConfigs {
         if (hasReleaseSigning) {
             create("release") {
-                storeFile = file(keystoreFile!!)
+                storeFile = resolvedKeystoreFile
                 storePassword = keystorePassword
                 keyAlias = keyAliasName
                 keyPassword = keyAliasPassword
+                enableV1Signing = true
+                enableV2Signing = true
             }
         }
+    }
+
+    // Prevent JDK 11 UnsupportedClassVersionError in AGP 7.4.2 lintVital
+    // from AndroidX fragment-1.6.2 / activity-1.8.2 Java 17 lint checks.
+    lint {
+        checkReleaseBuilds = false
+        abortOnError = false
     }
 
     buildTypes {
