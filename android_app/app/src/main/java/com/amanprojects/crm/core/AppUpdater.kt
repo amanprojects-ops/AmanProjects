@@ -52,7 +52,7 @@ object AppUpdater {
             val notes = data.optString("release_notes", "").trim()
             val downloadUrl = data.optString("download_url", "").trim()
 
-            if (remoteCode <= BuildConfig.VERSION_CODE || downloadUrl.isBlank()) {
+            if (!isNewerVersion(remoteName, remoteCode, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE) || downloadUrl.isBlank()) {
                 if (!silent) {
                     SweetDialog.success(
                         activity,
@@ -168,5 +168,35 @@ object AppUpdater {
         } catch (e: Exception) {
             SweetDialog.error(activity, "Install Error", "Could not start APK installer: ${e.message}")
         }
+    }
+
+    /**
+     * Prevents false "Update Available" popups when the user is already on the same versionName
+     * (e.g. if an admin re-uploaded the same release and auto-incremented version_code).
+     */
+    internal fun isNewerVersion(remoteName: String, remoteCode: Int, localName: String, localCode: Int): Boolean {
+        val remoteClean = remoteName.trim().removePrefix("v").removePrefix("V").substringBefore('-').substringBefore('+')
+        val localClean = localName.trim().removePrefix("v").removePrefix("V").substringBefore('-').substringBefore('+')
+
+        val remoteParts = remoteClean.split('.').map { it.toIntOrNull() }
+        val localParts = localClean.split('.').map { it.toIntOrNull() }
+
+        if (remoteParts.isNotEmpty() && localParts.isNotEmpty() && remoteParts.all { it != null } && localParts.all { it != null }) {
+            val maxLen = maxOf(remoteParts.size, localParts.size)
+            for (i in 0 until maxLen) {
+                val r = remoteParts.getOrNull(i) ?: 0
+                val l = localParts.getOrNull(i) ?: 0
+                if (r > l) return true
+                if (r < l) return false
+            }
+            // Exact same semantic version -> never nag as an update
+            return false
+        }
+
+        // Fallback when version strings are non-numeric
+        if (remoteClean.isNotBlank() && remoteClean.equals(localClean, ignoreCase = true)) {
+            return false
+        }
+        return remoteCode > localCode
     }
 }

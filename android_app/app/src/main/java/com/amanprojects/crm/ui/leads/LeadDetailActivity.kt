@@ -134,8 +134,9 @@ class LeadDetailActivity : AppCompatActivity() {
         binding.tvMeta.text = "${d.optString("category", "Business").takeIf { it != "null" && it.isNotBlank() } ?: "Business"} · ★ ${d.optDouble("rating", 0.0)} (${d.optInt("review_count", 0)} reviews)"
         binding.tvAddress.text = d.optString("address", "Address not provided").takeIf { it != "null" } ?: "Address not provided"
 
-        binding.btnChangeStatus.text = labelMeta.badgeText
-        binding.btnChangeStatus.setTextColor(labelMeta.textColor)
+        binding.btnChangeStatus.text = "${labelMeta.stageName} · ${labelMeta.badgeText}"
+        binding.btnChangeStatus.setTextColor(labelMeta.stageTextColor)
+        binding.btnChangeStatus.backgroundTintList = android.content.res.ColorStateList.valueOf(labelMeta.stageBgColor)
         binding.tvContactLines.text = buildString {
             append("Phone: ${phone.ifBlank { "N/A" }}\n")
             append("Email: ${email.ifBlank { "N/A" }}\n")

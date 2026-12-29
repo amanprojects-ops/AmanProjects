@@ -14,8 +14,21 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:padding="@dimen/card_padding">
+        android:orientation="horizontal">
+
+        <!-- Left colored stage stripe (New Lead / Active Lead / Won / Dead Lead) -->
+        <View
+            android:id="@+id/viewStageStripe"
+            android:layout_width="5dp"
+            android:layout_height="match_parent"
+            android:background="@color/brand_primary" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical"
+            android:padding="@dimen/card_padding">
 
         <!-- Header Row (Always visible) -->
         <LinearLayout
@@ -67,18 +80,30 @@
                 android:background="@drawable/bg_pill_soft"
                 android:paddingHorizontal="9dp"
                 android:paddingVertical="3dp"
-                android:text="New"
+                android:text="New Lead"
                 android:textColor="@color/brand_primary"
-                android:textSize="11sp"
+                android:textSize="10.5sp"
                 android:textStyle="bold" />
         </LinearLayout>
 
-        <!-- Smart Badges Row -->
+        <!-- Smart Badges Row (Sub-label + phone/web/score right inside card) -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/tvSubLabelBadge"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="6dp"
+                android:background="@drawable/bg_pill_soft"
+                android:paddingHorizontal="8dp"
+                android:paddingVertical="2dp"
+                android:text="First Time"
+                android:textSize="10sp"
+                android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/tvBadgePhone"
@@ -293,6 +318,7 @@
                 android:textAllCaps="false"
                 android:textSize="10.5sp"
                 app:backgroundTint="@color/brand_primary" />
+        </LinearLayout>
         </LinearLayout>
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

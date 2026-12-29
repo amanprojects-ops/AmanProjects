@@ -42,28 +42,39 @@ class LeadsFragment : Fragment() {
     private val expandedIds = mutableSetOf<Int>()
     private val staffList = mutableListOf<StaffMember>()
 
-    private var currentGroup = "all"
+    private var currentGroup = "all_incl_closed"
     private var currentPage = 1
     private var lastPage = 1
     private var canAssign = false
     private var canDelete = false
     private lateinit var adapter: LeadsAdapter
+    private val stageChips = mutableMapOf<String, Chip>()
 
-    private val filterOptions = listOf(
-        "all" to "Active Leads",
-        "all_incl_closed" to "All (incl. Closed)",
-        "label_new_unseen" to "★ First Time",
-        "label_viewed" to "👁 Seen · No Call",
-        "label_called" to "📞 Baat Hui",
-        "label_callback" to "⏰ Time Diya",
-        "label_on_hold" to "⏸ On Hold",
-        "label_no_answer" to "📵 No Answer",
-        "label_interested" to "👍 Interested",
-        "hot_opportunity" to "Hot (No Web)",
-        "in_mobile" to "IN Mobile",
-        "won" to "✓ Work Done",
-        "lost" to "✕ Not Interested",
-        "do_not_contact" to "⛔ DNC / Blocked"
+    // Compact 5-stage bar (zero long scrolling!)
+    private val stageOptions = listOf(
+        "all_incl_closed" to "All",
+        "stage_new" to "New Lead",
+        "stage_active" to "Active Lead",
+        "stage_won" to "Won",
+        "stage_dead" to "Dead Lead"
+    )
+
+    // Granular sub-filters inside the compact Filter dialog
+    private val detailedFilterOptions = listOf(
+        "all_incl_closed" to "All Leads (Active + Closed + Dead)",
+        "all" to "Active Queue Only",
+        "label_new_unseen" to "New Lead — First Time (Unseen)",
+        "label_viewed" to "New Lead — Viewed (Not Called)",
+        "label_called" to "Active Lead — Connected / Talked",
+        "label_interested" to "Active Lead — Interested / Hot",
+        "label_callback" to "Active Lead — Callback Scheduled",
+        "label_on_hold" to "Active Lead — On Hold",
+        "label_no_answer" to "Active Lead — No Answer / Busy",
+        "hot_opportunity" to "Opportunity — Hot (No Website)",
+        "in_mobile" to "Contact — Indian Mobile Only",
+        "won" to "Won — Deal Closed / Converted",
+        "lost" to "Dead Lead — Not Interested",
+        "do_not_contact" to "Dead Lead — Do Not Contact (DNC)"
     )
 
     fun refreshFromWrapUp() {
@@ -86,18 +97,30 @@ class LeadsFragment : Fragment() {
         binding.rvLeads.layoutManager = GridLayoutManager(requireContext(), UiUtils.gridSpan(requireContext(), 2))
         binding.rvLeads.adapter = adapter
 
-        filterOptions.forEachIndexed { idx, (key, label) ->
+        stageChips.clear()
+        stageOptions.forEachIndexed { idx, (key, label) ->
             val chip = Chip(requireContext()).apply {
                 id = View.generateViewId()
                 text = label
+                textSize = 12f
                 isCheckable = true
                 isChecked = idx == 0
                 setOnClickListener {
                     currentGroup = key
+                    binding.tvActiveSubFilter.visibility = View.GONE
                     loadLeads(reset = true)
                 }
             }
+            stageChips[key] = chip
             binding.chipGroupFilters.addView(chip)
+        }
+
+        binding.btnMoreFilters.setOnClickListener { showMoreFiltersDialog() }
+        binding.tvActiveSubFilter.setOnClickListener {
+            currentGroup = "all_incl_closed"
+            stageChips["all_incl_closed"]?.isChecked = true
+            binding.tvActiveSubFilter.visibility = View.GONE
+            loadLeads(reset = true)
         }
 
         binding.etSearch.setOnEditorActionListener { _, actionId, _ ->
@@ -245,11 +268,13 @@ class LeadsFragment : Fragment() {
 
         inner class VH(v: View) : RecyclerView.ViewHolder(v) {
             val leadCard: com.google.android.material.card.MaterialCardView = v.findViewById(R.id.leadCard)
+            val viewStageStripe: View = v.findViewById(R.id.viewStageStripe)
             val cbSelect: CheckBox = v.findViewById(R.id.cbSelect)
             val headerRow: LinearLayout = v.findViewById(R.id.headerRow)
             val tvName: TextView = v.findViewById(R.id.tvBusinessName)
             val tvMeta: TextView = v.findViewById(R.id.tvCategoryMeta)
             val tvStatus: TextView = v.findViewById(R.id.tvStatusBadge)
+            val tvSubLabel: TextView = v.findViewById(R.id.tvSubLabelBadge)
             val tvBadgePhone: TextView = v.findViewById(R.id.tvBadgePhone)
             val tvBadgeWebsite: TextView = v.findViewById(R.id.tvBadgeWebsite)
             val tvBadgeScore: TextView = v.findViewById(R.id.tvBadgeScore)
@@ -295,15 +320,23 @@ class LeadsFragment : Fragment() {
 
             val labelMeta = com.amanprojects.crm.core.LeadLabelHelper.metaFor(lead.crmLabel, lead.status)
             h.leadCard.strokeColor = labelMeta.strokeColor
-            h.tvStatus.text = labelMeta.badgeText
-            h.tvStatus.setTextColor(labelMeta.textColor)
-            h.tvStatus.backgroundTintList = android.content.res.ColorStateList.valueOf(labelMeta.softBgColor)
+            h.viewStageStripe.setBackgroundColor(labelMeta.strokeColor)
 
-            // Prominent effort-saving warning on closed / DNC leads (details always preserved!)
+            // Primary Stage Pill (New Lead / Active Lead / Won / Dead Lead)
+            h.tvStatus.text = labelMeta.stageName
+            h.tvStatus.setTextColor(labelMeta.stageTextColor)
+            h.tvStatus.backgroundTintList = android.content.res.ColorStateList.valueOf(labelMeta.stageBgColor)
+
+            // Specific Sub-Label Color Pill right inside the card (First Time / Not Called / Talked / Callback / On Hold / etc.)
+            h.tvSubLabel.text = labelMeta.badgeText
+            h.tvSubLabel.setTextColor(labelMeta.textColor)
+            h.tvSubLabel.backgroundTintList = android.content.res.ColorStateList.valueOf(labelMeta.softBgColor)
+
+            // Prominent warning banner on Dead / Won leads (details always preserved!)
             val closedWarning = when (labelMeta.code) {
-                "dnc" -> "⛔ DO NOT CONTACT — Details preserved"
-                "not_interested" -> "✕ NOT INTERESTED — Details preserved"
-                "work_done" -> "✓ WORK DONE — Already converted"
+                "dnc" -> "DEAD LEAD · DNC — Details preserved"
+                "not_interested" -> "DEAD LEAD · Not Interested — Details preserved"
+                "work_done" -> "WON · Converted client"
                 else -> null
             }
 
@@ -404,38 +437,26 @@ class LeadsFragment : Fragment() {
         }
     }
 
-    private fun showQuickMarkDialog(ctx: android.content.Context, lead: LeadSummary) {
-        val options = listOf(
-            "contacted" to "📞 Baat Hui (Contacted)",
-            "verified" to "👍 Interested / Verified",
-            "proposal_sent" to "📄 Proposal Sent",
-            "won" to "🎉 Kaam Hua (Won)",
-            "lost" to "✕ Baat Nahi Bani (Not Interested)",
-            "disqualified" to "⛔ Do Not Contact (DNC & Block)",
-            "new" to "↺ Reopen as New"
-        )
-        val labels = options.map { it.second }.toTypedArray()
+    private fun showMoreFiltersDialog() {
+        val ctx = context ?: return
+        val labels = detailedFilterOptions.map { it.second }.toTypedArray()
+        val checkedIdx = detailedFilterOptions.indexOfFirst { it.first == currentGroup }.coerceAtLeast(0)
         val dialog = AlertDialog.Builder(ctx)
-            .setTitle("Mark Lead: ${lead.businessName}")
-            .setItems(labels) { _, which ->
-                val status = options[which].first
-                val body = JSONObject().put("status", status)
-                val loading = SweetDialog.loading(ctx, "Updating label...")
-                ApiClient.patch(ctx, "${AppConfig.API_LEADS}/${lead.id}/status", body) { res ->
-                    loading.dismiss()
-                    if (res.ok) {
-                        val note = when (status) {
-                            "disqualified" -> "\n\nMoved to DNC & permanently blocked from future syncs."
-                            "won", "lost" -> "\n\nMoved out of Active Leads queue."
-                            else -> ""
-                        }
-                        SweetDialog.success(ctx, "Marked!", res.message + note) {
-                            loadLeads(reset = true)
-                        }
-                    } else {
-                        SweetDialog.error(ctx, "Error", res.message)
-                    }
+            .setTitle("Filter Leads by Stage & Label")
+            .setSingleChoiceItems(labels, checkedIdx) { dlg, which ->
+                val (key, label) = detailedFilterOptions[which]
+                currentGroup = key
+                val matchingStageChip = stageChips[key]
+                if (matchingStageChip != null) {
+                    matchingStageChip.isChecked = true
+                    binding.tvActiveSubFilter.visibility = View.GONE
+                } else {
+                    binding.chipGroupFilters.clearCheck()
+                    binding.tvActiveSubFilter.text = "Filter: $label  ×"
+                    binding.tvActiveSubFilter.visibility = View.VISIBLE
                 }
+                dlg.dismiss()
+                loadLeads(reset = true)
             }
             .setNegativeButton("Cancel", null)
             .create()

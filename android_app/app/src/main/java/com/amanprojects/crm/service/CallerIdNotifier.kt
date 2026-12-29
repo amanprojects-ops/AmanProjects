@@ -75,8 +75,8 @@ object CallerIdNotifier {
         val details = buildString {
             append(rawNumber.ifBlank { match.phone })
             if (match.category.isNotBlank()) append(" · ${match.category}")
-            append(" · ${labelMeta.badgeText}")
-            if (match.callCount > 0) append(" (${match.callCount} calls)")
+            append(" · ${labelMeta.stageName} (${labelMeta.badgeText})")
+            if (match.callCount > 0) append(" · ${match.callCount} calls")
             if (match.assignedName.isNotBlank()) append("\nOwner: ${match.assignedName}")
             if (match.lastRemark.isNotBlank()) append("\nNote: ${match.lastRemark.take(110)}")
             if (preview.isNotBlank()) append("\n\"${preview.take(90)}\"")
@@ -85,7 +85,7 @@ object CallerIdNotifier {
         val notif = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_phone)
             .setContentTitle("$tag: ${match.businessName}")
-            .setContentText("${rawNumber.ifBlank { match.phone }} · ${labelMeta.badgeText}")
+            .setContentText("${labelMeta.stageName} · ${labelMeta.badgeText} · ${rawNumber.ifBlank { match.phone }}")
             .setStyle(NotificationCompat.BigTextStyle().bigText(details))
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_CALL)
@@ -115,7 +115,7 @@ object CallerIdNotifier {
             val labelMeta = com.amanprojects.crm.core.LeadLabelHelper.metaFor(match.crmLabel, match.status)
             view.findViewById<TextView>(R.id.tvCallerMeta).text = listOfNotNull(
                 match.category.takeIf { it.isNotBlank() },
-                labelMeta.badgeText,
+                "${labelMeta.stageName} (${labelMeta.badgeText})",
                 match.callCount.takeIf { it > 0 }?.let { "$it calls" },
                 match.assignedName.takeIf { it.isNotBlank() }?.let { "Owner: $it" },
                 match.lastRemark.takeIf { it.isNotBlank() }?.let { "Note: ${it.take(80)}" }
