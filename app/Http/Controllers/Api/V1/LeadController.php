@@ -433,6 +433,42 @@ class LeadController extends Controller
 
         if ($quickGroup === 'all_incl_closed') {
             // Show every lead (active + closed + DNC) so marked leads are never hidden/lost
+        } elseif ($quickGroup === 'stage_new') {
+            if ($hasLabelCols) {
+                $query->where(function ($q) {
+                    $q->whereIn('crm_label', ['new_unseen', 'viewed_not_called'])
+                      ->orWhere(function ($s) {
+                          $s->whereNull('crm_label')->where('status', 'new');
+                      });
+                });
+            } else {
+                $query->where('status', 'new');
+            }
+        } elseif ($quickGroup === 'stage_active') {
+            if ($hasLabelCols) {
+                $query->where(function ($q) {
+                    $q->whereIn('crm_label', ['called_talked', 'callback_scheduled', 'on_hold', 'no_answer', 'interested'])
+                      ->orWhere(function ($s) {
+                          $s->whereNull('crm_label')->whereIn('status', ['analyzed', 'verified', 'contacted', 'proposal_sent']);
+                      });
+                });
+            } else {
+                $query->whereIn('status', ['analyzed', 'verified', 'contacted', 'proposal_sent']);
+            }
+        } elseif ($quickGroup === 'stage_won') {
+            $query->where(function ($q) use ($hasLabelCols) {
+                $q->where('status', 'won');
+                if ($hasLabelCols) {
+                    $q->orWhere('crm_label', 'work_done');
+                }
+            });
+        } elseif ($quickGroup === 'stage_dead') {
+            $query->where(function ($q) use ($hasLabelCols) {
+                $q->whereIn('status', ['lost', 'disqualified']);
+                if ($hasLabelCols) {
+                    $q->orWhereIn('crm_label', ['not_interested', 'dnc']);
+                }
+            });
         } elseif ($quickGroup === 'closed_dnc') {
             $query->whereIn('status', $closedStatuses);
         } elseif ($quickGroup === 'do_not_contact') {
