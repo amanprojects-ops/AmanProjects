@@ -118,6 +118,9 @@
                             <label for="version_code" class="form-label fw-semibold small text-secondary">Version Code <span class="text-danger">*</span></label>
                             <input type="number" name="version_code" id="version_code" class="form-control @error('version_code') is-invalid @enderror" value="{{ old('version_code', $nextVersionCode) }}" min="1" required>
                         </div>
+                        <div class="col-12 mt-1">
+                            <small class="text-muted">Must match the APK's <code>versionName</code> &amp; <code>versionCode</code> in <code>build.gradle.kts</code> so current users don't get false update alerts.</small>
+                        </div>
                     </div>
 
                     <div class="mb-3">
